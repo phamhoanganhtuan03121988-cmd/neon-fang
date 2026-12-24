@@ -101,6 +101,7 @@ export class Debris {
       if (!this.free.length) break; const i = this.free.pop(), px = x - w / 2 + (c + .5) * bw + (kind === 'brick' && r % 2 ? .25 : -.0) * bw, py = y + (r + .5) * bh;
       const s = [bw * .97, bh * .95, d * R(.92, 1.08)]; _m.compose(_p.set(px, py, z), _q.identity(), _s.set(...s)); this.im.setMatrixAt(i, _m);
       if (kind === 'glass') _c.setRGB(R(.06, .08), R(.19, .23), R(.29, .35)); else if (r % 7 === 6 || (c % 8 === 0)) _c.setScalar(R(.2, .32)); else _c.setRGB(R(.24, .4), R(.07, .12), R(.05, .08));
+      if (kind === 'rock') { const g = R(.65, 1.3); _c.setRGB(.2 * g, .135 * g, .105 * g); } if (kind === 'steel') { const g = R(.8, 1.2); r === 2 || r === 3 ? _c.setRGB(...((c >> 1) % 2 ? [.5, .33, .08] : [.03, .032, .036])) : _c.setRGB(.13 * g, .145 * g, .17 * g); }
       if (kind === 'brick' && r === 5) _c.setRGB(...((c >> 1) % 2 ? [.75, .5, .02] : [.03, .03, .03]));
       this.im.setColorAt(i, _c); W.b.push({ i, px, py, pz: z, s });
     }
@@ -115,7 +116,7 @@ export class Debris {
       this.w.createCollider(RAPIER.ColliderDesc.cuboid(b.s[0] / 2, b.s[1] / 2, b.s[2] / 2).setDensity(1.6).setFriction(.7).setRestitution(.15), rb);
       this.live.push({ rb, i: b.i, s: b.s, t: 0 });
     }
-    W.b = []; this.crumbs({ x: hx, y: hy, z: W.z }, 220, 13, vz * .55, W.kind === 'glass' ? [.15, .3, .42] : [.25, .2, .18]);
+    W.b = []; this.crumbs({ x: hx, y: hy, z: W.z }, 220, 13, vz * .55, W.kind === 'glass' ? [.15, .3, .42] : W.kind === 'rock' ? [.22, .15, .11] : W.kind === 'steel' ? [.2, .22, .26] : [.25, .2, .18]);
   }
   drop(W) { for (const b of W.b) { this.im.setMatrixAt(b.i, HIDE); this.free.push(b.i); } W.b = []; W.broken = true; this.im.instanceMatrix.needsUpdate = true; }
   chunk(p, n, vz, col = [.2, .2, .22], size = 1) {

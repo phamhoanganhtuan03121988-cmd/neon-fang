@@ -1,6 +1,6 @@
 # NEON FANG
 
-Game hành động chạy trên trình duyệt: xe tải biến thành mãnh thú, đại bàng và cá mập. Ba chặng, ba trùm. Chơi được trên máy tính và điện thoại (xoay ngang).
+Game hành động chạy trên trình duyệt: xe tải biến thành mãnh thú, đại bàng và cá mập. Sáu chặng, năm trùm. Chơi được trên máy tính và điện thoại (xoay ngang).
 
 ## Dựng lại
 

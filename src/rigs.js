@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { grid, Kit, detail, plate, spike } from './geo.js';
 import { lerp, lo } from './core.js';
 const { sin, cos, PI, abs, max, sqrt } = Math, D = [.05, .052, .06], M = [.24, .25, .28], O = [.5, .075, .03], B = [.015, .015, .018];
-const armor = () => detail(new THREE.MeshStandardMaterial({ metalness: .8, roughness: .36, vertexColors: true, envMapIntensity: 1.9 }), { sc: .6, amt: .5 });
-const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true });
+export const armor = () => detail(new THREE.MeshStandardMaterial({ metalness: .8, roughness: .36, vertexColors: true, envMapIntensity: 1.9 }), { sc: .6, amt: .5 });
+export const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true });
 // Lõi năng lượng: mống mắt xoáy, màu và độ mở đổi theo trạng thái
-const coreMesh = r => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(9, 3, .5) }, t: { value: 0 } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;uniform vec3 c;uniform float t;void main(){float r=length(p.xy)/${r.toFixed(2)},a=atan(p.y,p.x);float f=.5+.5*sin(a*9.+r*14.-t*7.);gl_FragColor=vec4(c*(.25+f*.6+smoothstep(.5,.0,r)*1.3),1.);}` }));
+export const coreMesh = r => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(9, 3, .5) }, t: { value: 0 } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;uniform vec3 c;uniform float t;void main(){float r=length(p.xy)/${r.toFixed(2)},a=atan(p.y,p.x);float f=.5+.5*sin(a*9.+r*14.-t*7.);gl_FragColor=vec4(c*(.25+f*.6+smoothstep(.5,.0,r)*1.3),1.);}` }));
 // Hai cánh giáp che lõi, trượt sang hai bên khi vỡ
 function shutters(g, mat, w, h, y, z) { return [-1, 1].map(s => { const k = new Kit(); k.box(M, [s * w * .25, 0, 0], [w * .5, h, .34], [0, 0, 0], .08); for (let i = 0; i < 4; i++) k.box(i % 2 ? D : O, [s * w * .25, h * (.36 - i * .24), .2], [w * .42, h * .16, .16], [.3, 0, 0], .04); k.add(spike(), M, [s * w * .4, 0, .3], [PI / 2, 0, 0], [.5, 1.1, .5]); const m = new THREE.Mesh(k.build(), mat); m.position.set(0, y, z); g.add(m); m.s = s; return m; }); }
 export function rigModel() {

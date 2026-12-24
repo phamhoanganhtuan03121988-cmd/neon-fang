@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carSet } from './props.js';
 import { detail, grid, Kit, crease } from './geo.js';
 import { U, NOISE, FOG, Batch, rng, R, LITE, lo } from './core.js';
+const isLand = s => s === 'canyon' || s === 'storm' || s === 'fort';
 export const Z = { cityEnd: -3000, skyEnd: -5900, seaStart: -5750 };
 const ROW = 12, FRONT = 19;
 // ---------- Bảng hiệu (atlas vẽ bằng canvas) ----------
@@ -218,11 +219,11 @@ export class World {
   }
   buildSky() {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
-      fragmentShader: `varying vec3 d;uniform float uWater;${FOG}${NOISE}
+      fragmentShader: `varying vec3 d;uniform float uWater,uFlash;uniform vec3 uSkyA,uSkyB,uSkyC;${FOG}${NOISE}
       void main(){vec3 v=normalize(d);if(uWater>.5){gl_FragColor=vec4(uFogCol*(1.+max(v.y,0.)*2.2),1.);return;}
-       float y=max(v.y,0.);vec3 c=mix(vec3(.034,.046,.085),vec3(.007,.014,.042),smoothstep(0.,.55,y));c+=vec3(.06,.036,.026)*exp(-y*7.);
+       float y=max(v.y,0.);vec3 c=mix(uSkyA,uSkyB,smoothstep(0.,.55,y));c+=uSkyC*exp(-y*7.);
        vec2 p=v.xz/(y+.16);float n=fbm(p*1.1+uTime*.012),m=fbm(p*2.6-uTime*.01+n);float k=smoothstep(.44,.72,n*.65+m*.45)*smoothstep(.0,.12,y);
-       vec3 cl=mix(vec3(.024,.032,.052),vec3(.12,.1,.11),smoothstep(.3,.7,m)*(1.-y*.7));c=mix(c,cl,k*.85);
+       vec3 cl=mix(vec3(.024,.032,.052),vec3(.12,.1,.11),smoothstep(.3,.7,m)*(1.-y*.7));c=mix(c,cl*(uSkyA/vec3(.034,.046,.085)*.6+.4)+uFlash*vec3(.5,.6,.8)*smoothstep(.4,.8,m),k*.85);
        vec2 s=p*70.;float st=step(.985,h21(floor(s)))*smoothstep(.4,.0,length(fract(s)-.5));c+=st*(1.-k)*smoothstep(.2,.6,y)*.7;
        gl_FragColor=vec4(mix(c,uFogCol,v.y<0.?1.:exp(-y*16.)),1.);}` })); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.scene.add(this.dome);
   }
@@ -247,6 +248,7 @@ export class World {
   }
   update(cam, st, t) {
     const cz = cam.position.z, cy = cam.position.y; U.uCam.value.copy(cam.position);
+    if (isLand(st)) { for (const c of this.placed) c.visible = false; for (const o of [this.cyl, this.cylN, this.towers, this.edges, ...this.roofs, this.land, this.road, this.sea, this.ocean]) o.visible = false; return; }
     for (const c of this.placed) c.visible = c.zi - this.L < cz + 150 && c.zi > cz - lo(640, 500) && cy > -1 && cy < 200;
     const under = cy < 0; this.under = under;
     this.cyl.visible = this.cylN.visible = !under && cz > Z.cityEnd - 700; this.towers.visible = this.edges.visible = this.roofs[0].visible = this.roofs[1].visible = !under; this.land.visible = !under; this.road.visible = !under && cz > Z.cityEnd - 200 && cy < 220; this.sea.visible = under; this.ocean.visible = cz < Z.seaStart + 1400;
@@ -267,10 +269,10 @@ export class Cars {
     this.cap = cap; this.pal = [0x5a1a16, 0x3a4048, 0x1a2f4a, 0x9aa0a8, 0x0c0e13, 0xb8842a, 0x4a5058, 0x1c353c].map(c => new THREE.Color(c));
     this.parked = []; const r = rng(21); for (let z = -20; z > -612; z -= 7 + r() * 9) for (const s of [-1, 1]) if (r() > .55) { const c = Math.floor(r() * 8), q = z + r() * 3; for (let k = 0; k < 5; k++) if (q - k * 600 > Z.cityEnd + 60) this.parked.push({ x: s * 10.75, z: q - k * 600, ry: s > 0 ? 0 : Math.PI, c }); }
   }
-  draw(list, cz) {
+  draw(list, cz, city = true) {
     const n = [0, 0, 0, 0], m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), crush = new THREE.Vector3(1.06, .82, .9), p = new THREE.Vector3(), o = new THREE.Vector3();
     const put = c => { const k = c.k ?? (c.k = c.c === 5 ? 3 : [0, 2, 0, 1, 1, 3, 1, 2][c.c]), S = this.sets[k], j = n[k]; if (j >= this.cap) return; if (c.rb) { const t = c.rb.translation(), r = c.rb.rotation(); q.set(r.x, r.y, r.z, r.w); o.set(0, -.8, 0).applyQuaternion(q); p.set(t.x, t.y, t.z).add(o); } else { q.setFromAxisAngle(Y, c.ry); p.set(c.x, 0, c.z); } m.compose(p, q, c.rb ? crush : one); for (const i of S) i.setMatrixAt(j, m); S[0].setColorAt(j, this.pal[c.c]); n[k]++; };
-    list.forEach(put); if (cz > Z.cityEnd - 100) for (const c of this.parked) if (c.z < cz + 15 && c.z > cz - lo(300, 230)) put(c);
+    list.forEach(put); if (city && cz > Z.cityEnd - 100) for (const c of this.parked) if (!c.gone && c.z < cz + 15 && c.z > cz - lo(300, 185)) put(c);
     this.sets.forEach((S, k) => { for (const i of S) { i.count = n[k]; i.visible = n[k] > 0; i.instanceMatrix.needsUpdate = true; } S[0].instanceColor.needsUpdate = true; });
   }
 }

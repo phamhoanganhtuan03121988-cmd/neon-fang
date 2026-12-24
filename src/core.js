@@ -18,6 +18,8 @@ export const U = {
   uPl: { value: new THREE.Vector3() },
   uHead: { value: 1 },
   uShift: { value: 0 }, // bù hoa văn khi đấu trường trùm nối vòng
+  uFlash: { value: 0 }, // chớp sét
+  uSkyA: { value: new THREE.Color(.034, .046, .085) }, uSkyB: { value: new THREE.Color(.007, .014, .042) }, uSkyC: { value: new THREE.Color(.06, .036, .026) },
   uRefl: { value: null },
   uReflM: { value: new THREE.Matrix4() },
 };
