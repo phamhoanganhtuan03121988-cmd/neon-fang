@@ -41,14 +41,14 @@ export class Post {
       void main(){vec2 p=vUv-.5,u=vUv;float r2=dot(p,p);
        u+=uWater*.0022*vec2(sin(vUv.y*24.+uTime*2.1),cos(vUv.x*20.+uTime*1.7));
        vec2 sd=(vUv-sw.xy)*vec2(asp,1.);float sl=length(sd),sg=(sl-sw.z)/(.03+sw.z*.16),sb=exp(-sg*sg)*sw.w;u-=sd/max(sl,1e-3)*vec2(1./asp,1.)*sb;
-       vec2 o=p*r2*(.012+ab*.05)+p*sb*.25;
+       vec2 o=p*r2*(.002+ab*.016)+p*sb*.25;
        vec3 c=vec3(texture2D(t,u+o).r,texture2D(t,u).g,texture2D(t,u-o).b);
        if(punch>.004){vec3 q=c;float j=h21(gl_FragCoord.xy+7.);for(int i=1;i<8;i++)q+=min(texture2D(t,u+(sw.xy-u)*punch*(float(i)+j-.5)/8.*smoothstep(.08,.55,sl)).rgb,vec3(14.));c=q/8.;}
-       c+=texture2D(b,u).rgb*${lo('.13', '.15')};c+=c*sb*6.;c*=expo*(1.-r2*.95);
+       c+=texture2D(b,u).rgb*${lo('.13', '.15')};c+=c*sb*6.;c*=expo*(1.-r2*.8);
        c+=flash*vec3(1.,.8,.6);c=aces(c*.82);
        c=mix(c,c*c*(3.-2.*c),.25);
        c=mix(c,vec3(.75,.03,.02),hurt*smoothstep(.12,.5,r2));
-       c=pow(c,vec3(1./2.2));c+=(h21(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.028;
+       c=pow(c,vec3(1./2.2));c+=(h21(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.012;
        gl_FragColor=vec4(c*(1.-fade),1.);}`);
     this.virt = new THREE.PerspectiveCamera();
   }

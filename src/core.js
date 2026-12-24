@@ -3,9 +3,10 @@ import * as THREE from 'three';
 const UA = navigator.userAgent;
 export const MOBILE = matchMedia('(hover:none) and (pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 export const GFX = (() => { try { return JSON.parse(localStorage.getItem('tmbh_cfg'))?.gfx || 0; } catch { return 0; } })();
-export const LITE = GFX === 1 || (GFX !== 2 && MOBILE);
+// Điện thoại luôn chạy bản nhẹ: ép bản đầy đủ thì iPhone chỉ còn 7-10 khung/giây
+export const LITE = MOBILE || GFX === 1;
 // Mức giảm tải lúc đang chơi (chỉ bản nhẹ): r độ nét, p mật độ hạt, f số khung giữa hai lần vẽ phản chiếu
-export const LV = [{ r: 1, p: .6, f: 2 }, { r: .88, p: .45, f: 3 }, { r: .76, p: .32, f: 4 }, { r: .64, p: .22, f: 6 }], lv = { i: 0 };
+export const LV = [{ r: 1, p: .6, f: 2 }, { r: .88, p: .45, f: 3 }, { r: .76, p: .32, f: 4 }, { r: .64, p: .22, f: 6 }, { r: .52, p: .15, f: 8 }], lv = { i: 0 };
 export const lo = (full, lite) => LITE ? lite : full;
 // Uniform dùng chung cho mọi shader tự viết
 export const U = {

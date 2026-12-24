@@ -100,7 +100,7 @@ export class Debris {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       if (!this.free.length) break; const i = this.free.pop(), px = x - w / 2 + (c + .5) * bw + (kind === 'brick' && r % 2 ? .25 : -.0) * bw, py = y + (r + .5) * bh;
       const s = [bw * .97, bh * .95, d * R(.92, 1.08)]; _m.compose(_p.set(px, py, z), _q.identity(), _s.set(...s)); this.im.setMatrixAt(i, _m);
-      if (kind === 'glass') _c.setRGB(R(.05, .12), R(.16, .28), R(.25, .42)); else if (r % 7 === 6 || (c % 8 === 0)) _c.setScalar(R(.2, .32)); else _c.setRGB(R(.24, .4), R(.07, .12), R(.05, .08));
+      if (kind === 'glass') _c.setRGB(R(.06, .08), R(.19, .23), R(.29, .35)); else if (r % 7 === 6 || (c % 8 === 0)) _c.setScalar(R(.2, .32)); else _c.setRGB(R(.24, .4), R(.07, .12), R(.05, .08));
       if (kind === 'brick' && r === 5) _c.setRGB(...((c >> 1) % 2 ? [.75, .5, .02] : [.03, .03, .03]));
       this.im.setColorAt(i, _c); W.b.push({ i, px, py, pz: z, s });
     }

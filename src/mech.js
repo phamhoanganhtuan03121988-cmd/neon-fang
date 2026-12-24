@@ -236,7 +236,7 @@ export class Mech {
         }
         m.toArray(a, i * 16);
       }
-      im.instanceMatrix.needsUpdate = true;
+      im.visible = !!A || sb.some(e => !e.hid); im.instanceMatrix.needsUpdate = true;
     }
   }
   bonePos(n, o = new THREE.Vector3()) { const b = this.f[this.cur].b[n]; return b ? o.setFromMatrixPosition(b.matrixWorld) : o.copy(this.root.position); }
