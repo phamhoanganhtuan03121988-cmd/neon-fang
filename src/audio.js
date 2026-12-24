@@ -5,8 +5,18 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Sound {
   constructor() { this.on = true; this.b = {}; this.last = {}; this.vol = { music: .6, sfx: .85 }; this.n = 0; }
   start() {
-    if (this.c) return this.c.resume(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} const c = this.c = new AudioContext(), G = v => { const g = c.createGain(); g.gain.value = v; return g; };
-    this.master = G(1); const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .16; this.master.connect(lim).connect(c.destination);
+    if (this.c) return this.wake(); this.build(); setInterval(() => this.music(), 50); setInterval(() => this.watch(), 500);
+  }
+  // Máy ngắt tiếng (cuộc gọi, khóa màn, đổi tai nghe): đánh thức lại, không được thì dựng lại cả bộ phát
+  wake() { if (this.c.state === 'running') return; if (this.stuck > 2) return this.build(); this.c.resume().catch(() => {}); }
+  watch() {
+    const c = this.c; if (document.hidden) { this.stuck = 0; return; } let bad = c.state !== 'running' || c.currentTime === this.ct; this.ct = c.currentTime;
+    if (!bad && this.on && this.vol.music > .02) { this.probe.getFloatTimeDomainData(this.pb); let p = 0; for (const v of this.pb) p = v === v ? Math.max(p, Math.abs(v)) : NaN; bad = !(p > 1e-7); }
+    this.stuck = bad ? (this.stuck || 0) + 1 : 0; if (!bad) this.tries = 0; if (bad && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); else if (this.stuck > 5 * (1 + (this.tries || 0))) { this.tries = (this.tries || 0) + 1; this.build(); }
+  }
+  build() {
+    if (this.c) { this.c.onstatechange = null; this.c.close().catch(() => {}); } this.stuck = 0; this.n = 0; this.last = {}; this.ct = -1; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} const c = this.c = new AudioContext(), G = v => { const g = c.createGain(); g.gain.value = v; return g; };
+    this.master = G(1); const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .16; this.master.gain.value = this.on ? 1 : 0; this.probe = c.createAnalyser(); this.probe.fftSize = 2048; this.pb = new Float32Array(2048); this.master.connect(lim).connect(this.probe).connect(c.destination);
     this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.sfx = G(this.vol.sfx); this.sfx.connect(this.lp).connect(this.master); this.uiBus = G(this.vol.sfx); this.uiBus.connect(this.master); this.out = this.sfx;
     this.duck = G(1); this.mus = G(this.vol.music); this.mg = G(.5); this.mg.connect(this.duck).connect(this.mus).connect(this.master);
     // Vang của dãy phố: đáp ứng xung tự sinh
@@ -14,8 +24,8 @@ export class Sound {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
     // Tua-bin cho mãnh thú, đại bàng, cá mập; xe tải dùng tiếng máy thật
     this.eg = G(0); this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.frequency.value = 300; this.eo = [1, 1.007, .5].map((k, i) => { const o = c.createOscillator(); o.type = i === 2 ? 'square' : 'sawtooth'; o.k = k; o.connect(this.ef); o.start(); return o; }); this.ef.connect(this.eg).connect(this.sfx);
-    this.loops = {}; this.nx = c.currentTime + .1; this.st = 0; setInterval(() => this.music(), 50);
-    this.ready = Promise.all(Object.entries(SFX).map(async ([k, s]) => { const u = Uint8Array.from(atob(s), x => x.charCodeAt(0)); try { this.b[k] = await c.decodeAudioData(u.buffer); } catch (e) { console.warn('Không giải mã được', k, e); } if (k[0] === 'L' && this.b[k]) { const o = c.createBufferSource(), g = G(0); o.buffer = this.b[k]; o.loop = true; o.connect(g); g.connect(this.sfx); o.start(0, Math.random()); this.loops[k.slice(1)] = { o, g }; } }));
+    this.loops = {}; this.nx = c.currentTime + .1; this.st = 0;
+    this.ready = Promise.all(Object.entries(SFX).map(async ([k, s]) => { if (!this.b[k]) { const u = Uint8Array.from(atob(s), x => x.charCodeAt(0)); try { this.b[k] = await c.decodeAudioData(u.buffer); } catch (e) { console.warn('Không giải mã được', k, e); } } if (k[0] === 'L' && this.b[k] && this.c === c) { const o = c.createBufferSource(), g = G(0); o.buffer = this.b[k]; o.loop = true; o.connect(g); g.connect(this.sfx); o.start(0, Math.random()); this.loops[k.slice(1)] = { o, g }; } }));
   }
   setVol(k, v) { this.vol[k] = v; if (this.c) { const t = this.c.currentTime; if (k === 'music') this.mus.gain.setTargetAtTime(v, t, .03); else for (const g of [this.sfx, this.uiBus]) g.gain.setTargetAtTime(v, t, .03); } }
   toggle() { this.on = !this.on; if (this.master) this.master.gain.setTargetAtTime(this.on ? 1 : 0, this.c.currentTime, .02); return this.on; }
@@ -23,7 +33,7 @@ export class Sound {
   play(n, { v = 1, r = 1, pan = 0, d = 0, wet = .25, lp = 0, gap = .03, bus = this.sfx } = {}) {
     const c = this.c, b = c && this.b[n]; if (!b || v < .012 || c.state !== 'running' || this.n > 42) return; const now = c.currentTime + d; if (Math.abs(now - (this.last[n] ?? -9)) < gap) return; this.last[n] = now;
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = r * R(.95, 1.05); g.gain.value = v; p.pan.value = clamp(pan, -.9, .9); let e = s; if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); e = f; } e.connect(g).connect(p).connect(bus); if (wet && bus === this.sfx) { const w = c.createGain(); w.gain.value = wet; p.connect(w).connect(this.rev); w.k = 1; }
-    this.n++; s.onended = () => { this.n--; p.disconnect(); }; s.start(now); return s;
+    this.n++; s.onended = () => { if (this.c === c) this.n--; p.disconnect(); }; s.start(now); return s;
   }
   // Phát tại một điểm trong thế giới: xa thì nhỏ và đục, lệch thì nghe lệch
   at(n, o, L, k = {}) { const dx = o.x - L.x, D = Math.hypot(dx, (o.y ?? 0) - L.y, o.z - L.z), a = 1 / (1 + (Math.max(0, D - 10) / 32) ** 1.5); return this.play(n, { ...k, v: (k.v ?? 1) * a, pan: dx / (10 + D * .7), d: (k.d ?? 0) + Math.min(.25, Math.max(0, D - 20) / 340), lp: D > 35 ? clamp(16000 * 35 / D * a * 1.6, 500, 18000) : k.lp }); }
