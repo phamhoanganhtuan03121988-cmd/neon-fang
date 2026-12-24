@@ -1,0 +1,4 @@
+Hiệu ứng âm thanh miễn phí tải từ https://TiengDong.com (Tiếng Động chấm Com), cắt lại bằng tools/cat-am-thanh.mjs.
+Trang cho phép dùng miễn phí nhưng không cam kết mọi file đều sạch bản quyền; nên kiểm tra lại nếu phát hành thương mại.
+Nhạc nền trong game là nhạc tự tổng hợp bằng code (src/audio.js).
+Font: Barlow, Barlow Condensed (SIL Open Font License 1.1).
