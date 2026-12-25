@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { U, R, clamp, damp, lerp, smooth, lo } from './core.js';
 import { mobModel, TH, NETR } from './mobs.js';
 import { cfg } from './ui.js';
+import { shop } from './shop.js';
 const { sin, cos, PI, abs, hypot, max, min, sign, floor } = Math;
 export const DIFF = { hurt: () => [.62, 1, 1.35][cfg.diff], hp: () => [.6, 1, 1.35][cfg.diff] };
 // Máu, cỡ sát thương tối đa mỗi cú, điểm, tên
+const LOOT = { bike: 2, guard: 4, hound: 2, crawl: 3, turret: 3, jet: 2, fish: 1, eel: 4, jelly: 2, net: 2 }, BOUNTY = { rig: 35, ship: 40, octo: 45, crab: 45, worm: 50, golem: 55, ant: 55, dragon: 90 }, pay = n => Math.max(1, Math.round(n * [.75, 1, 1.4][cfg.diff]));
 const DEF = { bike: [5, 250, 'Quái xế'], guard: [13, 500, 'Xe khiên'], hound: [6, 300, 'Sói máy'], crawl: [9, 350, 'Bọ máy'], turret: [8, 300, 'Tháp pháo'], jet: [4, 250, 'Phi kích'], fish: [2.5, 150, 'Cá máy'], eel: [14, 500, 'Lươn điện'], jelly: [6, 250, 'Sứa điện'], net: [5, 300, 'Lưới điện'] };
 const BOSSN = { bike: 'Trùm quái xế', guard: 'Pháo đài di động', hound: 'Sói đầu đàn', crawl: 'Bọ chúa', jet: 'Phi đội trưởng', eel: 'Lươn tổ' }, CAVE = { crawl: 'Kiến lính' }, DES = { crawl: 'Bọ cạp máy', '*': 'Bọ cạp chúa' };
 // Các đợt phục kích. Dấu * là thủ lĩnh
@@ -108,8 +110,11 @@ export function creeps(X) {
     const o = d.o; o.position.set(d.x, d.y - d.v.cy * (d.el ? 1 : 1), d.z); o.rotation.set(d.pit || 0, d.ry + (d.yw || 0), d.lean || 0, 'YXZ'); if (gnd() && d.v.cy) o.position.y = max(0, d.y - d.v.cy); if (d.sq) o.scale.setScalar(d.v.sc * d.sq); if (d.fx > 0) { if (d.fx > .1) parts.star({ x: d.x, y: d.y, z: d.z + 2.5 }, 2, col().L.map(v => v * .7), .08, -P.sp); d.fx -= dt; }
     if (d.el && Math.random() < .5) parts.fire({ x: d.x + R(-1.5, 1.5), y: d.y + R(0, 1.6), z: d.z }, 1, { sp: 1, size: .5, v0: [0, 3, -P.sp * .9], life: .3, col: col().L.map(v => v * .4) }); if (d.h < d.max * .4 && Math.random() < .3) parts.smoke(d, 1, { size: .8, sp: 1, v0: [0, 2, -P.sp * .85], a: .3, life: .8, col: wet() ? [.1, .2, .26] : [.05, .05, .055] }); return true;
   }
+  // Linh kiện văng ra từ xác lính, tự bay về phía người chơi
+  function loot(p, n) { n = pay(n); const m = min(n, lo(6, 4)); for (let i = 0; i < m; i++) E.cores.push({ x: gnd() ? clamp(p.x + R(-2.5, 2.5), -8.4, 8.4) : p.x + R(-4, 4), y: gnd() ? 1.3 : p.y + R(-3, 3), z: min(p.z, P.z - 26) - i * 3.2, k: 3, n: floor(n / m) + (i < n % m ? 1 : 0) }); }
+  function bank(n, why) { n = pay(n); shop.add(n); G.stats.part = (G.stats.part || 0) + n; X.pop(why, n); }
   function die(d) {
-    const p = { x: d.x, y: d.y, z: d.z }, k = d.el ? 2 : d.k === 'fish' ? .6 : 1; explode(p, k, -P.sp); if (!wet()) { deb.chunk(p, lo(d.el ? 26 : 9, d.el ? 12 : 5), -P.sp * .8, col().A.map(v => v * 1.4), d.el ? 1 : .6); deb.crumbs(p, 16, 9, -P.sp * .8, col().D.map(v => v * 2)); } scene.remove(d.o); gain(d.pt, 'Hạ ' + d.nm); G.stats.kill++; F().rage(d.el ? 30 : 4); if (d.k !== 'fish' || Math.random() < .4) for (let i = 0; i < (d.el ? 8 : 2); i++) E.cores.push({ x: gnd() ? clamp(d.x + R(-1.5, 1.5), -8, 8) : d.x + R(-2, 2), y: gnd() ? 1.2 : d.y, z: min(d.z, P.z - 24) - i * 4, k: d.el && i === 0 ? 1 : 0 }); if (d.el) { G.tsT = .25; G.hold = .35; sfx('bossdie'); G.shake = 1.1; }
+    const p = { x: d.x, y: d.y, z: d.z }, k = d.el ? 2 : d.k === 'fish' ? .6 : 1; explode(p, k, -P.sp); if (!wet()) { deb.chunk(p, lo(d.el ? 26 : 9, d.el ? 12 : 5), -P.sp * .8, col().A.map(v => v * 1.4), d.el ? 1 : .6); deb.crumbs(p, 16, 9, -P.sp * .8, col().D.map(v => v * 2)); } scene.remove(d.o); loot(d, d.el ? 12 : LOOT[d.k]); gain(d.pt, 'Hạ ' + d.nm); G.stats.kill++; F().rage(d.el ? 30 : 4); if (d.k !== 'fish' || Math.random() < .4) for (let i = 0; i < (d.el ? 8 : 2); i++) E.cores.push({ x: gnd() ? clamp(d.x + R(-1.5, 1.5), -8, 8) : d.x + R(-2, 2), y: gnd() ? 1.2 : d.y, z: min(d.z, P.z - 24) - i * 4, k: d.el && i === 0 ? 1 : 0 }); if (d.el) { G.tsT = .25; G.hold = .35; sfx('bossdie'); G.shake = 1.1; }
   }
   // ---------- Ải phục kích ----------
   function gate(st) {
@@ -118,7 +123,7 @@ export function creeps(X) {
   const alive = () => E.drones.filter(d => d.wv && d.hp > 0);
   function ambush(dt) {
     if (!A) return; const [lim, per] = GATE[A.st]; if (A.st !== G.stage) { A = null; return; } if (P.z < lim) F().warp(per); const L = alive(); A.t += dt;
-    if (!A.q.length && !L.length) { if ((A.rest -= dt) < 0) { if (++A.w >= WAVES[A.st].length) { done[A.st] = 1; A = null; G.hp = min(100, G.hp + 35); F().rage(30); sfx('win'); for (const h of E.haz) scene.remove(h.o); E.haz = []; title('Phá vây', 'Hồi 35 giáp. Trùm đang tới'); G.gap = 2.6; return; } A.q = squad(WAVES[A.st][A.w], 1); A.max = A.q.reduce((s, [k, o]) => s + DEF[k][0] * (o.el ? 5.5 : 1) * DIFF.hp() * 1.5, 0); A.t = 0; A.rest = 1.3; if (A.w) sfx('horn'); } }
+    if (!A.q.length && !L.length) { if ((A.rest -= dt) < 0) { if (++A.w >= WAVES[A.st].length) { done[A.st] = 1; A = null; G.hp = min(100, G.hp + 35); F().rage(30); sfx('win'); bank(12, 'Linh kiện phá vây'); for (const h of E.haz) scene.remove(h.o); E.haz = []; title('Phá vây', 'Hồi 35 giáp. Trùm đang tới'); G.gap = 2.6; return; } A.q = squad(WAVES[A.st][A.w], 1); A.max = A.q.reduce((s, [k, o]) => s + DEF[k][0] * (o.el ? 5.5 : 1) * DIFF.hp() * 1.5, 0); A.t = 0; A.rest = 1.3; if (A.w) sfx('horn'); } }
     else if (A.q.length && L.length < lo(6, 5) && (A.sp = (A.sp || 0) - dt) < 0) { A.sp = .45; const [k, o] = A.q[0]; if (mob(k, o)) { A.q.shift(); if (o.el) { title(nameOf(k, 1), 'Thủ lĩnh ra mặt'); sfx('roar'); } } } if (A.t > 60) for (const d of L) d.leave = 1;
     if ((trapT -= dt) < 0) { trapT = R(3.4, 5) / (cfg.diff === 2 ? 1.3 : 1); const l = TRAP[A.st]; trap(l[floor(Math.random() * l.length)]); if (Math.random() < .6) { const x = gnd() ? R(-6, 6) : clamp(P.x + R(-16, 16), -40, 40), y = gnd() ? 1.2 : wet() ? clamp(P.y + R(-8, 8), -52, -14) : clamp(P.y + R(-10, 10), 48, 145); for (let i = 0; i < 5; i++) E.cores.push({ x, y, z: P.z - 200 - i * 5, k: i === 4 && Math.random() < .35 ? 1 : 0 }); } }
   }
@@ -139,7 +144,7 @@ export function creeps(X) {
     if ((b.xt = (b.xt ?? 5) - dt) < 0 && !(b.open > 0) && !(b.stun > 0) && b.st !== 'beam' && b.st !== 'fire' && b.st !== 'up' && !b.rush) { const ph = b.ph || 0; b.xn = (b.xn || 0) + 1; b.xt = [5.2, 4.2, 3.2][ph] * R(.85, 1.15); if (gnd()) { if (b.xn % 2) lanes(1, ph ? 1 : 2); else { FAN(ph ? 15 : 12); if (ph > 1) setTimeout(() => E.boss === b && b.hp > 0 && G.mode === 'play' && FAN(15), 650); } } else if (b.xn % 3 === 0) trap('net'); else { b.xn % 2 ? RING() : GRID(); if (ph > 1) setTimeout(() => E.boss === b && b.hp > 0 && G.mode === 'play' && (b.xn % 2 ? GRID() : RING()), 700); } }
   }
   return {
-    step, mob, trap, gate, path, chief, plus, cap, hud, lanes, busy: () => !!A, scale(b) { b.hp = b.max = Math.round(b.hp * (BHP[b.kind] || 1) * DIFF.hp()); },
+    loot, bounty: b => bank(BOUNTY[b.kind] || 40, 'Linh kiện trùm'), step, mob, trap, gate, path, chief, plus, cap, hud, lanes, busy: () => !!A, scale(b) { b.hp = b.max = Math.round(b.hp * (BHP[b.kind] || 1) * DIFF.hp()); },
     reset(ck) { A = null; LN = null; G.gap = 0; done = {}; for (const k in GATE) if (GATE[k][2] === ck) done[k] = 1; }, clear() { for (const h of E.haz) scene.remove(h.o); E.haz = []; LN = null; A = null; for (const m of [...lane, ...bar]) m.count !== undefined ? m.count = 0 : m.visible = false; },
     update(dt) { if (G.gap > 0) { G.gap -= dt; const q = GATE[G.stage]; if (q && P.z < q[0]) F().warp(q[1]); } hazards(dt); laneStep(dt); ambush(dt); },
     draw(cam) { let j = 0; for (const d of E.drones) if (d.mob && j < N && (d.hb > 0 || d.el) && d.h > 0 && P.z - d.z > 2) { const w = d.el ? 4.2 : 2, y = d.y + (d.el ? 3.6 : 2.4), k = clamp((P.z - d.z) / 22, .6, 2); dm.quaternion.copy(cam.quaternion); dm.position.set(d.x, y, d.z); dm.translateX(-w * k / 2); dm.scale.set(w * k, .2 * k, 1); dm.updateMatrix(); bar[0].setMatrixAt(j, dm.matrix); dm.scale.set(w * k * d.h / d.max, .13 * k, 1); dm.updateMatrix(); bar[1].setMatrixAt(j, dm.matrix); bar[1].setColorAt(j, d.el ? cc.setRGB(2.4, .9, .15) : cc.setRGB(2, .35, .2)); j++; } for (const m of bar) { m.count = j; m.instanceMatrix.needsUpdate = true; } if (bar[1].instanceColor) bar[1].instanceColor.needsUpdate = true; },

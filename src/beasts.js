@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Form, CLS, RED, CH, GUN, STEEL, EDGE, RED2, BLK, BONE, sin, cos, PI, max, min, abs } from './form.js';
 import { truck, beast, eagle, shark } from './mech.js';
-import { grid, Kit } from './geo.js';
+import { grid, Kit, loft, tube } from './geo.js';
 import { hyperGeo } from './props.js';
 import { lo, lerp } from './core.js';
 import { VH } from './garage.js';
@@ -149,28 +149,64 @@ function gorilla() {
   f.add('D', c, [0, .05, .05], [2.0, 1.55, 1.9]); f.add('D', b, [0, .1, .35], [1.35, 1.2, 1.6], [.3, 0, 0]); f.add('K', b, [0, -.05, .5], [1.25, 1.4, 1.2], [PI / 2 + .4, 0, 0]); f.add('D', h, [0, 0, 0], [1.15, .95, 1.0]); f.add('L', b, [0, 0, .6], [1.2, .3, .7], [.3, 0, 0], [4, 1.2, .2]); k.core(-.02);
   for (let i = 0; i < 5; i++) { const z = -.6 + i * .5; f.add('R', c, [0, 1.12 - i * .1, z], [.9 - i * .05, .24, .46], [.1, 0, 0], i % 2 ? RED : W); sg('J', c, [0, 1.15 - i * .1, z], [0, 1.75 - i * .13, z + .6], .16, .4, STEEL, [0, 1, -.6]); } k.pipes(.95, .95, .6, .85); f.b.body.scale.setScalar(.82); f.gait = .7; f.trot = 1; return stand(f, ['fpL'], .4);
 }
-// ---------- Bạo long: hai chân, đầu lớn, bình nhiên liệu trên lưng ----------
+// ---------- Bạo long: khủng long bạo chúa bằng thép, da liền khối, giáp chia đốt ----------
 function rex() {
-  const f = new Form(), k = kit(f), { sg } = k, c = 'chest', b = 'body', h = 'hips', H = 'head', J = 'jaw', O = [.62, .16, .02];
-  f.bone('body', 'root', [0, 3.6, 0]); f.bone('chest', 'body', [0, .3, -1.35], [.22, 0, 0]); f.bone('hips', 'body', [0, 0, .5]); f.bone('neck', 'chest', [0, .45, -.75], [.45, 0, 0]); f.bone('head', 'neck', [0, .3, -.95], [-.62, 0, 0], 1.5); f.bone('jaw', 'head', [0, -.2, .05], [-.12, 0, 0]);
-  // sọ hộp dài, sống mũi gồ, hàm sâu
-  f.add('D', H, [0, .15, -.25], [.8, .62, .9]); f.add('D', H, [0, .08, -1.0], [.52, .36, 1.0], [0, 0, 0], BLK); sg('V', H, [0, .44, .45], [0, .24, -1.0], .62, .38, RED, [0, 1, 0]); sg('V', H, [0, .32, -.55], [0, .06, -1.75], .56, .36, RED, [0, 1, -.1]); sg('J', H, [0, .42, -.3], [0, .8, .55], .16, .34, O, [0, 1, -.4]); k.eyes(.37, .28, -.62, .95); f.add('L', H, [0, -.12, -.5], [.4, .14, 1.0], [0, 0, 0], [8, 2.4, .4]);
+  const f = new Form(), k = kit(f), { sg } = k, C = VH.tank.pal.map(v => v * .72), C2 = VH.tank.pal.map(v => v * .4), O = [.62, .16, .02], DK2 = [.05, .053, .062], MD = [.13, .135, .15], c = 'chest', h = 'hips', H = 'head', J = 'jaw';
+  f.bone('body', 'root', [0, 3.6, 0]); f.bone(c, 'body', [0, .15, -1.5], [.1, 0, 0]); f.bone(h, 'body', [0, 0, .55]); f.bone('neck', c, [0, .45, -.95], [.62, 0, 0]); f.bone(H, 'neck', [0, .2, -1.45], [-.74, 0, 0]); f.bone(J, H, [0, -.2, .12], [-.1, 0, 0]);
+  const parts = {}, sk = (b, m, g) => (parts[b + '|' + m] ||= []).push(g.index ? g.toNonIndexed() : g), T = (g, fn) => tint(g, typeof fn === 'function' ? fn : () => fn, 1), down = g => g.rotateX(PI / 2);
+  // Lấy tiết diện của thân tại z rồi bọc một đốt giáp phồng hơn da
+  const at = (P, z) => { let i = 0; while (i < P.length - 2 && z > P[i + 1][0]) i++; const a = P[i], b = P[i + 1], t = min(1, max(0, (z - a[0]) / (b[0] - a[0]))), e = t * t * (3 - 2 * t); return a.map((v, n) => n ? lerp(v, b[n], e) : z); };
+  const sz = (q, w) => [q[0], q[1], q[2] * w, q[3] * w, q[4] * w], band = (P, a, b, w = 1.07, e = .05) => loft([sz(at(P, a), .96), sz(at(P, a + e), w), sz(at(P, (a + b) / 2), w + .015), sz(at(P, b - e), w), sz(at(P, b), .96)], 8, 26, .84, .5);
+  const skin = (b, P, col = DK2, n = 14, nv = 24, q = .9) => sk(b, 'skin', T(loft(P, n, nv, q, .7), col)), armor = (b, P, zs, w, cut, col) => zs.forEach(([a, z2], i) => sk(b, 'hide', T(band(P, a, z2, w), (x, y) => y > cut ? (col ? col(i) : C) : y > cut - .32 ? MD : DK2)));
+  // Thân
+  const PC = [[-1.35, .1, .72, .62, .7], [-.8, .05, 1.08, .92, 1.15], [0, .05, 1.22, 1.05, 1.36], [.9, .1, 1.12, 1.08, 1.2], [1.8, .12, .96, 1, .95]], PH = [[-1.1, .1, .96, .98, .95], [-.4, .15, 1.04, 1.12, 1.0], [.4, .15, 1.0, 1.12, 1.0], [1.3, .1, .8, .92, .84]], PN = [[.75, -.25, .98, .85, 1.0], [.1, -.02, .92, .84, .95], [-.7, .12, .82, .74, .8], [-1.5, .2, .74, .6, .62]];
+  const flip = P => [...P].reverse(), nk = flip(PN);
+  skin(c, PC); skin(h, PH); skin('neck', nk);
+  const alt = i => i % 2 ? C2 : C; armor(c, PC, [[-.92, -.42], [-.36, .14], [.2, .7], [.76, 1.26]], 1.05, -.15, alt); armor(h, PH, [[-.62, -.12], [-.06, .46], [.52, 1.02]], 1.05, .1, alt); armor('neck', nk, [[-.02, .42], [-.52, -.08], [-1.0, -.58]], 1.06, .02, alt);
+  // Đuôi chín đốt, gốc dày bằng hông
+  let q = h; for (let i = 0; i < 9; i++) { const n = 't' + i, r = t => .86 * (1 - t / 9.6) ** 1.12 + .03, st = .74, a = r(i), b = r(i + 1), P = [[-.16, 0, a * .9, a * 1.02, a * .95], [st * .5, 0, (a + b) / 2 * .9, (a + b) / 2, (a + b) / 2], [st + .1, 0, b * .9, b, b * .95]]; f.bone(n, q, [0, i ? 0 : .1, i ? st : 1.12], [i < 3 ? -.05 : .035, 0, 0]); skin(n, P, DK2, 5, 16); sk(n, 'hide', T(band(P, -.06, st - .1, 1.1, .06), (x, y) => y > -a * .1 ? alt(i) : y > -a * .5 ? MD : DK2)); q = n; }
+  sg('J', 't8', [0, 0, .5], [0, .05, 1.9], .14, .4, EDGE, [0, 1, 0]);
+  // Sọ: phình sau mắt, mõm sâu và cùn
+  const PS = [[-2.52, .02, .1, .1, .08], [-2.42, .06, .36, .3, .2], [-2.05, .13, .5, .43, .27], [-1.45, .2, .54, .47, .33], [-.95, .3, .62, .52, .4], [-.4, .38, .86, .56, .48], [.12, .34, .82, .54, .48], [.6, .2, .5, .4, .38]];
+  sk(H, 'hide', T(loft(PS, 30, 34, .72, .5), (x, y) => y < -.02 ? DK2 : y < .12 ? MD : C)); const Kh = new Kit(), Kd = new Kit(), Kj = new Kit();
   for (const s of [-1, 1]) {
-    sg('V', H, [s * .56, .56, .1], [s * .2, .38, -.92], .32, .32, RED2, [s * .5, 1, -.2]); sg('V', H, [s * .5, .08, .4], [s * .32, .02, -.95], .52, .32, RED, [s, .1, 0]); sg('V', H, [s * .36, .1, -.6], [s * .14, .02, -1.78], .36, .3, RED2, [s, .3, -.1]); f.add('D', H, [s * .13, .2, -1.6], [.1, .07, .12], [0, 0, 0], [.01, .01, .012]); sg('J', H, [s * .4, .5, .05], [s * .66, .92, .75], .16, .34, STEEL, [s * .2, .6, -.6]); for (let i = 0; i < 2; i++) sg('J', H, [s * .5, .1 - i * .22, .25], [s * (.86 - i * .1), .04 - i * .3, 1.05 - i * .15], .18, .36, i ? GUN : O, [s, 0, .4]);
-    for (let i = 0; i < 8; i++) { const z = -1.62 + i * .18, x = s * (.13 + i * .032), l = [.18, .34, .24, .3, .2, .26, .18, .16][i]; sg('Y', H, [x, -.02, z], [x * .97, -.06 - l, z + .06], .11, .13, BONE, [s, 0, 0]); if (i < 7) sg('Y', J, [x * .92, 0, z + .16], [x * .92, .05 + l * .78, z + .17], .1, .11, BONE, [s, 0, 0]); }
-    sg('V', J, [s * .42, -.12, .25], [s * .18, -.12, -1.5], .42, .32, RED, [s, -.3, 0]); sg('J', J, [s * .34, -.24, -.2], [s * .46, -.5, .5], .13, .24, GUN, [s, -.4, 0]); f.add('G', J, [s * .46, 0, .08], [.12, .42, .42]);
-    sg('V', c, [s * .62, .5, -.85], [s * .4, -.9, -.8], .8, .44, RED, [s * .7, 0, -1]); f.add('L', c, [s * .62, .12, -1.18], [.28, .16, .08], [0, s * .4, 0], [13, 12, 10]); for (let i = 0; i < 4; i++) sg('U', c, [s * (.82 - i * .01), .5, -.2 + i * .42], [s * (.7 - i * .02), -.8, .1 + i * .38], .5, .28, i % 2 ? BLK : RED, [s, -.05, 0]); sg('V', h, [s * .5, .75, -.9], [s * .4, .4, 1.3], .95, .46, RED, [s * .5, 1, 0]); sg('U', b, [s * .6, .55, -.7], [s * .55, -.6, .1], .6, .3, RED2, [s, 0, 0]);
-    // tay ngắn có móng
-    const S = s > 0 ? 'R' : 'L'; f.bone('fu' + S, c, [s * .74, -.35, -.7], [.5, 0, s * .15]); f.bone('fl' + S, 'fu' + S, [s * .04, -.62, 0], [-1.35, 0, 0]); sg('U', 'fu' + S, [s * .05, .2, 0], [s * .08, -.7, 0], .42, .36, RED, [s, 0, 0]); sg('K', 'fu' + S, [0, 0, 0], [0, -.62, 0], .28, .28); sg('U', 'fl' + S, [0, .08, 0], [0, -.55, 0], .3, .28, BLK, [s, 0, 0]); for (const q of [-1, 1]) sg('J', 'fl' + S, [q * .08, -.5, 0], [q * .14, -.95, -.1], .1, .2, EDGE, [0, 0, -1]);
-    // bình nhiên liệu bạc nằm dọc lưng
-    sg('T', b, [s * .42, 1.12, -1.55], [s * .4, 1.02, 1.0], .62, .62, CH); for (const z of [-1.2, -.35, .5]) f.add('H', b, [s * .41, 1.09, z], [.72, .72, .8], [0, 0, 0], GUN); f.add('C', b, [s * .42, 1.12, -1.62], [.4, .4, .16], [0, 0, 0], O); sg('T', b, [s * .5, .95, -1.5], [s * .46, .75, -2.3], .14, .14, GUN);
-    k.hind(s, { p: [.98, -.1, 0], a: [.62, -1.2, .82, -.24], u: 1.5, l: 1.4, m: .95, r: .68, ft: 'claw', fr: .62 });
+    Kh.add(tube([[s * .5, .76, .28], [s * .74, .92, -.25], [s * .74, .9, -.72], [s * .5, .7, -1.12], [s * .36, .63, -1.6]], u => .1 + .11 * sin(min(1, u * 1.5) * PI), 18, 9, .8, .5), C2); // gờ mày
+    Kh.add(loft([[-.55, .02, .1, .3, .2], [-.2, .02, .17, .42, .34], [.2, .0, .15, .4, .42], [.5, .06, .06, .22, .2]], 10, 12, .8, .5), C, [s * .82, .04, .02]); // gò má
+    const S1 = () => new THREE.SphereGeometry(1, 16, 10), B0 = [.012, .012, .014]; Kd.add(S1(), B0, [s * .515, .27, -1.42], [.25, 0, 0], [.06, .08, .27]); Kd.add(S1(), B0, [s * .27, .34, -2.28], [0, s * -.5, 0], [.09, .08, .13]); Kd.add(S1(), B0, [s * .72, .52, -.72], [0, s * -.45, 0], [.12, .15, .25]);
+    for (let i = 0; i < 4; i++) Kh.add(new THREE.ConeGeometry(.085 - i * .008, .2, 6), i % 2 ? MD : C2, [s * .2, .63 - i * .025, -1.42 - i * .25], [-.35, 0, s * -.25]); for (let i = 0; i < 3; i++) Kh.add(new THREE.ConeGeometry(.11, .42 - i * .06, 7), MD, [s * (.62 - i * .04), .5 - i * .32, .55 - i * .06], [1.9, 0, s * -.35]);
+    f.add('L', H, [s * .845, .56, -.75], [.05, .09, .26], [-.28, s * -.42, s * .1], [16, 3, .4]);
+    // răng so le, cong về sau
+    for (let i = 0; i < 11; i++) { const z = -2.3 + i * .165, x = s * (at(PS, z)[2] * .86), l = [.2, .27, .36, .44, .4, .46, .36, .4, .28, .24, .18][i]; sg('Y', H, [x, .0, z], [x * .98, -.1 - l, z + .07], .13, .15, BONE, [s, 0, 0]); }
+    for (let i = 0; i < 10; i++) { const z = -2.08 + i * .17, l = [.3, .26, .3, .24, .3, .22, .26, .2, .2, .15][i]; sg('Y', J, [s * (.38 + i * .016), .02, z], [s * (.39 + i * .016), .06 + l, z + .05], .11, .13, BONE, [s, 0, 0]); }
+    Kj.add(loft([[-1.75, 0, .05, .12, .16], [-1.0, 0, .08, .16, .22], [-.2, .0, .1, .2, .28], [.25, .02, .05, .14, .16]], 12, 10, .8, .5), C, [s * .56, -.2, 0], [0, s * .1, 0]); f.add('G', J, [s * .7, .06, .02], [.14, .5, .5], [0, 0, 0], GUN);
+    sg('P', H, [s * .6, .05, .36], [s * .58, -.6, -.05], .16, .16);
   }
-  f.add('D', J, [0, -.12, -.7], [.44, .16, 1.4]); sg('U', J, [0, -.2, .15], [0, -.2, -1.6], .44, .24, BLK, [0, -1, 0]); f.add('K', 'neck', [0, .06, -.35], [1.0, 1.35, 1.05], [PI / 2, 0, 0]); sg('V', 'neck', [0, .52, .4], [0, .48, -.95], .8, .34, RED, [0, 1, 0]); for (const s of [-1, 1]) sg('U', 'neck', [s * .46, 0, .35], [s * .4, 0, -.95], .62, .3, BLK, [s, 0, 0]);
-  f.add('D', c, [0, -.05, 0], [1.5, 1.5, 1.7]); f.add('D', b, [0, .05, -.2], [1.35, 1.35, 1.7]); f.add('D', h, [0, .05, .1], [1.35, 1.25, 1.6]); f.add('L', b, [0, -.1, -.3], [1.36, .5, .8], [0, 0, 0], [4, 1.2, .2]); k.core(.2); sg('U', c, [0, -.75, -.85], [0, -.75, 1.4], .85, .3, BLK, [0, -1, 0]); k.pipes(.62, .75, .5, .75);
-  for (let i = 0; i < 5; i++) sg('J', b, [0, 1.05, -1.5 + i * .55], [0, 1.75 - abs(i - 1.5) * .1, -.9 + i * .55], .14, .44, i % 2 ? O : STEEL, [0, 1, -.7]); k.tail(9, .85, .56, [.02, -.045], .1, .8, .55); f.b.body.scale.setScalar(.78); f.bi = 1; f.gait = .35; return stand(f, ['hpL'], .36);
+  Kh.add(loft([[-1.7, 0, .07, .06, .1], [-1.0, .02, .14, .1, .1], [-.2, .02, .22, .12, .1], [.5, -.1, .1, .08, .1]], 12, 10), MD, [0, .82, 0], [.13, 0, 0]);
+  sk(J, 'hide', T(loft([[-2.34, .05, .1, .05, .08], [-2.24, .02, .32, .08, .24], [-1.8, -.03, .46, .08, .33], [-1, -.05, .54, .08, .4], [-.25, -.03, .68, .1, .48], [.25, .02, .56, .12, .36], [.45, .05, .2, .08, .14]], 22, 26, .74, .5), (x, y) => y < -.3 ? DK2 : MD)); f.add('L', J, [0, .02, -.75], [.34, .05, 1.1], [0, 0, 0], [6, 1.5, .25]); f.add('L', H, [0, -.12, -.5], [.5, .06, 1.2], [0, 0, 0], [6, 1.5, .25]);
+  sk(H, 'hide', Kh.build()); sk(H, 'skin', Kd.build()); sk(J, 'hide', Kj.build());
+  // Bình nhiên liệu chìm hai bên sống lưng
+  for (const s of [-1, 1]) { sg('T', c, [s * .62, .98, -.75], [s * .58, 1.02, 1.7], .5, .5, CH); for (const z of [-.45, .45, 1.3]) f.add('H', c, [s * .6, 1, z], [.6, .6, .5], [0, 0, 0], GUN); f.add('L', c, [s * .98, -.32, -.85], [.12, .1, .34], [0, s * -.55, 0], [9, 3, .5]); }
+  k.pipes(.62, .95, 1.1, .6);
+  // Gai sống lưng: to dần tới hông rồi nhỏ dần
+  for (const [b, z, y, l] of [['neck', -.9, .92, .42], ['neck', -.3, .88, .55], ['neck', .25, .7, .65], [c, -.35, 1.12, .8], [c, .3, 1.16, .92], [c, .95, 1.22, 1], [h, -.35, 1.28, 1.02], [h, .3, 1.28, .95], [h, .95, 1.12, .85], ...[0, 1, 2, 3, 4, 5, 6].map(i => ['t' + i, .2, .84 * (1 - i / 9.6), .72 - i * .08])]) sg('J', b, [0, y - .12, z], [0, y + l * .72, z + l * .62], .13, l * .8, b[0] === 't' ? GUN : STEEL, [0, 1, -.8]);
+  for (const s of [-1, 1]) for (const [b, z0, z1, x, y] of [[c, -.85, 1.2, 1.2, .2], [h, -.55, .95, 1.06, .28]]) { sg('L', b, [s * x, y, z0], [s * x * .97, y + .06, z1], .05, .05, [5, 1.5, .25], [s, 0, 0]); }
+  // Chân sau
+  for (const s of [-1, 1]) {
+    const S = s > 0 ? 'R' : 'L', hu = 'hu' + S, hl = 'hl' + S, hm = 'hm' + S, hp = 'hp' + S; f.bone(hu, h, [s * .98, -.12, .1], [.66, 0, s * .05]); f.bone(hl, hu, [0, -1.6, 0], [-1.24, 0, 0]); f.bone(hm, hl, [0, -1.36, 0], [.84, 0, 0]); f.bone(hp, hm, [0, -.86, 0], [-.26, 0, 0]);
+    const PT = [[-.95, .15, .22, .4, .34], [-.5, .1, .54, .95, .84], [.15, .04, .66, 1.16, 1.0], [.8, -.02, .58, .92, .82], [1.35, -.04, .45, .6, .56], [1.8, 0, .3, .36, .42]], PL = [[-.28, 0, .28, .3, .36], [.15, .1, .45, .64, .45], [.6, .1, .41, .57, .4], [1.1, .02, .32, .35, .33], [1.5, 0, .28, .28, .3]], PM = [[-.2, 0, .28, .28, .28], [.2, 0, .3, .28, .3], [.9, 0, .37, .3, .32]];
+    const dn = (b, P, col, w, zs, cf) => { sk(b, 'skin', T(down(loft(P, 14, 18, .9, .7)), col)); zs.forEach(([a, z2], i) => sk(b, 'hide', T(down(band(P, a, z2, w)), x => x * s > -.12 ? cf(i) : DK2))); };
+    dn(hu, PT, DK2, 1.06, [[-.55, .3], [.36, .92], [.98, 1.4]], alt); dn(hl, PL, DK2, 1.09, [[-.05, .62], [.68, 1.12]], i => i ? MD : C); dn(hm, PM, MD, 1.1, [[.05, .62]], () => C);
+    f.add('G', hu, [s * .68, -.02, 0], [.12, .6, .6], [0, 0, 0], GUN); f.add('L', hu, [s * .745, -.02, 0], [.04, .14, .14], [0, 0, 0], [8, 2.6, .4]); f.add('G', hl, [s * .36, 0, 0], [.14, .6, .6], [0, 0, 0], GUN); f.add('G', hm, [s * .3, 0, 0], [.1, .46, .46], [0, 0, 0], GUN); sg('P', hl, [0, -.1, -.34], [0, -1.2, -.24], .17, .17);
+    // bàn chân ba ngón
+    const Kf = new Kit(); Kf.add(loft([[-.42, 0, .34, .2, .16], [0, .04, .36, .3, .2], [.34, .02, .22, .22, .18]], 8, 14, .85), MD); for (const [a, L] of [[-.42, .95], [0, 1.18], [.42, .95]]) { const X = d => [sin(a) * d, -cos(a) * d], [x1, z1] = X(.25), [x2, z2] = X(L * .62), [x3, z3] = X(L), [x4, z4] = X(L + .5); Kf.add(tube([[x1, .12, z1], [x2, .1, z2], [x3, -.06, z3]], u => .2 - .05 * u, 9, 9), DK2); Kf.add(loft([[-.24, 0, .12, .1, .05], [0, .03, .17, .14, .06], [.26, 0, .13, .08, .05]], 7, 10, .7), C, [x2, .18, z2], [0, -a, 0]); sg('J', hp, [x3, .02, z3 + .06], [x4, -.17, z4], .16, .3, EDGE, [0, 1, -.35]); }
+    sg('J', hp, [0, .02, .3], [0, -.14, .72], .13, .22, EDGE, [0, 1, .4]); sk(hp, 'hide', Kf.build());
+    // tay ngắn hai móng
+    const fu = 'fu' + S, fl = 'fl' + S, Ka = new Kit(), Kb = new Kit(); f.bone(fu, c, [s * .92, -.55, -.75], [.35, 0, s * .12]); f.bone(fl, fu, [0, -.62, .05], [1.25, 0, 0]); Ka.add(tube([[0, .18, 0], [s * .04, -.25, .02], [0, -.64, .05]], u => .22 - .08 * u, 9, 9), C); Kb.add(tube([[0, .05, 0], [0, -.28, 0], [0, -.55, -.03]], u => .15 - .05 * u, 8, 8), MD); sk(fu, 'hide', Ka.build()); sk(fl, 'hide', Kb.build()); for (const d of [-1, 1]) sg('J', fl, [d * .07, -.5, -.03], [d * .12, -.92, -.14], .1, .2, EDGE, [0, 0, -1]);
+  }
+  f.parts = Object.entries(parts).map(([n, a]) => { const [b, m] = n.split('|'); return { b, m, g: mergeGeometries(a.map(g => { for (const x of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(x)) g.deleteAttribute(x); return g; })), z: 0 }; });
+  f.b.body.scale.setScalar(.76); f.bi = 1; f.gait = .3; return stand(f, ['hpL'], .16);
 }
 export const CAR = { truck, super: superCar, cont: container, tank: tanker, bus }, BST = { truck: beast, super: cheetah, cont: mammoth, tank: rex, bus: gorilla };
 // Sơn lại các mảnh đỏ theo màu xe
-function paint(f, c) { if (!c) return f; for (const k in CLS) { if (k === 'L') continue; for (const s of f.s[k]) { const [r, g, b] = s.col; if (r > g * 6 && r > .1) { const q = r / .5; s.col = [c[0] * q, c[1] * q, c[2] * q]; } } } return f; }
+function paint(f, c) { if (!c) return f; for (const k in CLS) { if (k === 'L') continue; for (const s of f.s[k]) { const [r, g, b] = s.col; if (r > g * 6 && r > .1) { const q = r / .5; s.pq = q; s.col = [c[0] * q, c[1] * q, c[2] * q]; } } } return f; }
 export function BUILD(id, greeble) { const c = VH[id].pal; return { truck: CAR[id](), beast: paint(greeble(BST[id](), 1, id === 'super' ? .5 : .85), c), eagle: paint(greeble((FLY[id] || eagle)(), 2, FLY[id] ? .4 : .75), c), shark: paint(greeble((SWIM[id] || shark)(), 3, SWIM[id] ? .3 : .5), c) }; }

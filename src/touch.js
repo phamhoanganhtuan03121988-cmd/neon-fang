@@ -1,5 +1,6 @@
 import { MOBILE, clamp } from './core.js';
-import { icon } from './ui.js';
+import { icon, upIcon } from './ui.js';
+import { SPEC } from './shop.js';
 import { VH, MV } from './garage.js';
 // Điều khiển cảm ứng: tay trái là cần lái nổi (chạm đâu hiện đó), tay phải là cụm nút.
 // Một ngón đặt giữa hai nút sẽ nhấn cả hai, và trượt ngón từ nút này sang nút kia được.
@@ -22,7 +23,7 @@ const IC = {
   bite: S('<path d="M3 6c8 5 18 5 26 0l-4 9-3.5-4-3 5L16 11.5 13.5 16l-3-5L7 15zM5 27c7-4 15-4 22 0l-3.5-7-3 3.5-2-4-2.5 4-2.5-4-2 4-3-3.5z"/>', 2),
 };
 const LB = { truck: { fire: 'Bắn', nitro: 'Nitro', morph: 'Hóa thú' }, beast: { fire: 'Bắn', nitro: 'Phóng', act: ['jump', 'Nhảy'], claw: 'Vồ', morph: 'Hóa xe' }, eagle: { fire: 'Bắn', nitro: 'Phóng', act: ['roll', 'Lộn vòng'], claw: 1 }, shark: { fire: 'Sóng âm', nitro: 'Phóng', act: ['bite', 'Đớp'], claw: 1 } };
-const KEY = { fire: 'KeyJ', nitro: 'ShiftLeft', act: 'Space', morph: 'KeyE', claw: 'KeyK', ult: 'KeyQ' }, ALL = ['fire', 'nitro', 'act', 'morph', 'claw', 'ult'];
+const KEY = { fire: 'KeyJ', nitro: 'ShiftLeft', act: 'Space', morph: 'KeyE', claw: 'KeyK', ult: 'KeyQ', spec: 'KeyF' }, ALL = ['fire', 'nitro', 'act', 'morph', 'claw', 'ult', 'spec'];
 export const isTouch = () => document.body.classList.contains('touch');
 let keys, down, B = {}, root, stick, knob, sid = null, ox = 0, oy = 0, R = 60, last = {}; const fingers = new Map();
 export const buzz = ms => { if (isTouch() && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(ms); } catch {} };
@@ -36,7 +37,7 @@ let hx = 0, hy = 0; const place = () => { stick.style.transform = `translate(${o
 export function initTouch(k, d, onPause) {
   keys = k; down = d; root = document.createElement('div'); root.id = 'touch';
   root.innerHTML = `<div id="stick"><i></i></div>` + ALL.map(b => `<div class="tb" id="t-${b}"><span></span><em></em></div>`).join('') + `<button id="t-pause" aria-label="Tạm dừng"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>`;
-  $('#hud').after(root); for (const b of ALL) B[b] = $('#t-' + b); stick = $('#stick'); knob = stick.firstChild; B.claw.firstChild.innerHTML = IC.claw; B.claw.lastChild.textContent = 'Vồ'; B.ult.firstChild.innerHTML = IC.ult; B.ult.lastChild.textContent = 'Cuồng Nộ'; B.ult.hidden = B.claw.hidden = true;
+  $('#hud').after(root); for (const b of ALL) B[b] = $('#t-' + b); stick = $('#stick'); knob = stick.firstChild; B.claw.firstChild.innerHTML = IC.claw; B.claw.lastChild.textContent = 'Vồ'; B.ult.firstChild.innerHTML = IC.ult; B.ult.lastChild.textContent = 'Cuồng Nộ'; B.ult.hidden = B.claw.hidden = B.spec.hidden = true;
   root.addEventListener('pointerdown', e => {
     if (e.target.closest('#t-pause') || e.pointerType === 'mouse') return; e.preventDefault(); const h = hit(e.clientX, e.clientY);
     if (h.length || e.clientX > innerWidth * .5) { fingers.set(e.pointerId, h); sync(); }
@@ -54,9 +55,10 @@ export function initTouch(k, d, onPause) {
   $('#turn').addEventListener('click', goFull); setTouch(MOBILE);
 }
 // Trạng thái nút theo hình dạng hiện tại
-export function touchHud(form, en, canMorph, city, full, car) {
+export function touchHud(form, en, canMorph, city, full, car, sk, k) {
   if (!isTouch()) return; const L = LB[form];
   if (last.form !== form || last.car !== car) { last.form = form; last.car = car; const mv = MV[car][form]; B.claw.firstChild.innerHTML = IC[mv ? mv[1] : VH[car].ic]; B.claw.lastChild.textContent = mv ? mv[0] : VH[car].cl; const p = (k, i, t) => { B[k].firstChild.innerHTML = i; B[k].lastChild.textContent = t; }; p('fire', IC.fire, L.fire); p('nitro', IC.nitro, L.nitro); B.act.hidden = !L.act; B.claw.hidden = !L.claw; if (L.act) p('act', IC[L.act[0]], L.act[1]); if (L.morph) p('morph', icon(form === 'truck' ? 'beast' : 'truck'), L.morph); }
+  if (last.sk !== sk) { last.sk = sk; B.spec.hidden = !sk; if (sk) { B.spec.firstChild.innerHTML = upIcon(SPEC[sk][1]); B.spec.lastChild.textContent = SPEC[sk][0].split(' ').slice(0, 2).join(' '); } } if (sk) { const q = Math.round(k * 50) * 2; if (last.q !== q) { last.q = q; B.spec.style.setProperty('--p', q + '%'); B.spec.classList.toggle('off', q < 100); } }
   if (last.u !== full) { last.u = full; B.ult.hidden = !full; }
   const m = !(L.morph && city); if (last.m !== m) { last.m = m; B.morph.hidden = m; } if (last.cm !== canMorph) { last.cm = canMorph; B.morph.classList.toggle('off', !canMorph); }
   const e = Math.round(en / 4) * 4; if (last.e !== e) { last.e = e; B.nitro.style.setProperty('--p', e + '%'); B.nitro.classList.toggle('off', e < 1); }

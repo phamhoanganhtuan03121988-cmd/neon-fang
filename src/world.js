@@ -12,18 +12,18 @@ const SHOP = ['CÀ PHÊ SÀI GÒN', 'THỜI TRANG', 'KÍNH MẮT', 'BÁNH MÌ 24
 const BILL = ['GIẢM TỚI|50%', 'NEW|COLLECTION', 'ĐÊM HỘI|ÁNH SÁNG', 'SIÊU SALE|CUỐI NĂM'];
 function atlas(aniso) {
   const c = document.createElement('canvas'); c.width = c.height = 2048; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const cols = ['#ffd6a0', '#8fd0e0', '#ffbf80', '#f2e9d8', '#7fbfd2', '#ffb08a', '#f2e9d8', '#ffcd8c'], F = '"Barlow Condensed","Arial Narrow",sans-serif';
+  const cols = ['#ffd6a0', '#8fd0e0', '#ffbf80', '#f2e9d8', '#7fbfd2', '#ffb08a', '#f2e9d8', '#ffcd8c'], F = '"Saira Condensed","Arial Narrow",sans-serif';
   VERT.forEach((t, i) => {
     const x = i * 128, k = cols[i % 8], inv = false; g.fillStyle = inv ? k : '#0c0b12'; g.fillRect(x, 0, 128, 512); g.strokeStyle = inv ? '#fff' : k; g.lineWidth = 4; g.strokeRect(x + 9, 9, 110, 494);
-    g.fillStyle = inv ? '#120a10' : k; const ch = [...t.replace(' ', '')], s = Math.min(96, 460 / ch.length); g.font = `bold ${s}px ${F}`; ch.forEach((q, j) => g.fillText(q, x + 64, 256 + (j - (ch.length - 1) / 2) * s * 1.0 + s * .06));
+    g.fillStyle = inv ? '#120a10' : k; const ch = [...t.replace(' ', '')], s = Math.min(96, 460 / ch.length); g.font = `700 ${s}px ${F}`; ch.forEach((q, j) => g.fillText(q, x + 64, 256 + (j - (ch.length - 1) / 2) * s * 1.0 + s * .06));
   });
   SHOP.forEach((t, i) => {
     const x = (i % 4) * 512, y = 512 + (i >> 2) * 128, k = cols[(i * 5 + 2) % 8], m = i % 4; g.fillStyle = ['#141a26', '#1b191d', '#16202a', '#211b1a'][m]; g.fillRect(x, y, 512, 128);
-    g.fillStyle = k; let s = 78; do { g.font = `bold ${s}px ${F}`; s -= 3; } while (g.measureText(t).width > 470); g.fillText(t, x + 256, y + 68);
+    g.fillStyle = k; let s = 78; do { g.font = `700 ${s}px ${F}`; s -= 3; } while (g.measureText(t).width > 470); g.fillText(t, x + 256, y + 68);
   });
   BILL.forEach((t, i) => {
     const x = (i % 2) * 1024, y = 1280 + (i >> 1) * 384; g.clearRect(x, y, 1024, 384); g.fillStyle = '#fff'; const [a, b] = t.split('|'); g.textAlign = 'left';
-    let s = 170; do { g.font = `italic 800 ${s}px ${F}`; s -= 4; } while (Math.max(g.measureText(a).width, g.measureText(b).width) > 920); g.fillText(a, x + 50, y + 115); g.fillText(b, x + 50, y + 275); g.textAlign = 'center';
+    let s = 170; do { g.font = `800 ${s}px ${F}`; s -= 4; } while (Math.max(g.measureText(a).width, g.measureText(b).width) > 920); g.fillText(a, x + 50, y + 115); g.fillText(b, x + 50, y + 275); g.textAlign = 'center';
   });
   const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = aniso; T.premultiplyAlpha = false; return T;
 }

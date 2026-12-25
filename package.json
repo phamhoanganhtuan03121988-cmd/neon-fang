@@ -1,5 +1,5 @@
 {
-  "name": "neon-fang",
+  "name": "titanmaw",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1"
+    "@fontsource/saira-condensed": "^5.3.1",
+    "@fontsource/saira-semi-condensed": "^5.3.1"
   }
 }

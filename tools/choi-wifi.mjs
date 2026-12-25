@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { networkInterfaces } from 'node:os';
-const FILE = new URL('../NeonFang.html', import.meta.url), PORT = 5199, now = () => new Date().toLocaleTimeString('vi');
+const FILE = new URL('../Titanmaw.html', import.meta.url), PORT = 5199, now = () => new Date().toLocaleTimeString('vi');
 const PROBE = `<script>(function(){var n=0,T=Date.now(),L=function(m){if(n++>80)return;try{var x=new XMLHttpRequest();x.open('POST','/log');x.send(((Date.now()-T)/1000).toFixed(1)+'s '+String(m).slice(0,1500))}catch(e){}};
 L('MO TRANG '+navigator.userAgent+' | '+innerWidth+'x'+innerHeight+' dpr'+devicePixelRatio);
 addEventListener('error',function(e){L('LOI '+e.message+' @'+e.lineno+':'+e.colno+' '+(e.error&&e.error.stack||''))},true);addEventListener('unhandledrejection',function(e){L('LOI HUA '+(e.reason&&(e.reason.stack||e.reason)))});

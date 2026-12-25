@@ -138,6 +138,7 @@ export class Debris {
   }
   wheels(c, n, v) { for (let k = 0; k < n; k++) { const i = this.wi; this.wi = (i + 1) % 28; const o = this.wl.find(w => w.i === i); if (o) { this.w.removeRigidBody(o.rb); this.wl.splice(this.wl.indexOf(o), 1); } const rb = this.w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(c.x + R(-1, 1), R(.6, 1.2), c.z + R(-1.6, 1.6)).setLinvel(v.x + R(-9, 9), R(6, 15), v.z * R(.7, 1.3)).setAngvel({ x: R(-30, 5), y: R(-6, 6), z: R(-6, 6) })); this.w.createCollider(RAPIER.ColliderDesc.roundCylinder(.07, .3, .05).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }).setRestitution(.62).setDensity(1), rb); this.wl.push({ rb, i, t: 0, v: 0 }); } }
   // Dời mọi mảnh vỡ theo trục z khi đấu trường nối vòng
+  wipe(z) { for (const o of this.live) { const t = o.rb.translation(); if (t.z < z && Math.abs(t.x) < 10) o.t = 99; } }
   shift(d) { const mv = rb => { const t = rb.translation(); rb.setTranslation({ x: t.x, y: t.y, z: t.z + d }, false); }; for (const o of this.live) mv(o.rb); for (const o of this.wl) mv(o.rb); for (const o of this.crumb) o.z += d; }
   free1(rb) { this.w.removeRigidBody(rb); }
   update(dt, pl, active, killZ) {

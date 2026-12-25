@@ -54,6 +54,8 @@ export class Sound {
       case 'pick': P('hover', { v: .5, r: 1.25 }); this.tone(t, .09, hz(12), hz(12), .07, 'triangle', B); break;
       case 'lock': P('clang', { v: .5, r: .52 }); P('ticks', { v: .4, r: 1.35 }); this.tone(t, .34, 118, 38, .6, 'sine', B); this.noise(t, .05, 2600, 700, .3, 'bandpass', B); [0, 7, 12].forEach((q, i) => this.tone(t + .05 + i * .055, .5 - i * .06, hz(q), hz(q), .07, 'triangle', B)); break;
       case 'rev': this.rev1(id, t + .12); break;
+      case 'buy': P('ticks', { v: .7, r: 1.25 }); P('clang', { v: .45, r: .8, d: .1 }); P('ring', { v: .5, r: .85, d: .16 }); this.noise(t, .22, 5200, 2600, .18, 'highpass', B); [0, 7, 12, 16].forEach((q, i) => this.tone(t + .12 + i * .06, .4, hz(q), hz(q), .06, 'triangle', B)); break;
+      case 'no': this.tone(t, .1, 190, 150, .16, 'square', B); this.tone(t + .11, .14, 150, 115, .16, 'square', B); break;
       case 'morph': P('morph', { v: .85, r: 1 / Math.max(.6, k) ** .3 }); if (k > .6) { P('ticks', { v: .5, r: 1.2 }); P('ticks', { v: .4, r: .85, d: .3 }); P('clang', { v: .5, r: .55, d: .62 }); this.tone(t + .62, .4, 100, 34, .55, 'sine', B); } break;
       case 'roar': { const r = { truck: 1, super: 1.35, cont: .72, tank: .8, bus: 1.05 }[id]; P('roar1', { v: .8, r: .74 * r }); P('roar2', { v: .65, r: .64 * r, d: .04 }); this.dip(.5, .7); break; }
       case 'jump': P('whoosh', { v: 1, r: .7 }); P('whoosh', { v: .8, r: .95, d: .22 }); P('roar2', { v: .35, r: 1.7, d: .05 }); break;

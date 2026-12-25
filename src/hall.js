@@ -77,7 +77,7 @@ export class Hall {
     const fly = m.cur === 'eagle' ? 3.6 : m.cur === 'shark' ? 3.2 : 0; P.y = damp(P.y, fly + (fly ? sin(this.t * 1.1) * .25 : 0), 4, dt); P.pitch = P.roll = P.vx = P.vy = 0; P.sp = 0;
     let D = 0, W = 0; IDS.forEach((id, i) => { const w = max(0, 1 - abs(wrap(i - this.pos))); D += LOOK[id][1] * w; W += w; }); D = D / max(W, .01) * (fly ? innerHeight < 500 ? 1.4 : 1.12 : 1); this.D = damp(this.D, D, 5, dt); this.sx = damp(this.sx, this.px, 4, dt); this.sy = damp(this.sy, this.py, 4, dt);
     let d = this.D * (innerHeight < 500 ? .8 : 1) + min(3, abs(this.vel) * .35), x = d * .1, y = 2.5 + d * .045, tx = x, ty = lerp(1.9, 2.5, smooth(13, 20, this.D)) + fly * .35;
-    x += this.sx * 1.6; y += -this.sy * .8;
+    this.sh = damp(this.sh || 0, this.shop ? d * .105 : 0, 5, dt); x -= this.sh; tx -= this.sh; x += this.sx * 1.6; y += -this.sy * .8;
     if (this.go >= 0) { const g = this.go += dt, k = smooth(0, .45, g); P.yaw = lerp(P.yaw, 0, k); P.z = lerp(P.z, 0, k) - 62 * max(0, g - .4) ** 1.7; P.sp = 70 * smooth(.35, .8, g); x = lerp(x, 5.2, k); y = lerp(y, 1.15, k); tx = lerp(tx, P.x * .6, k); ty = lerp(ty, 2, k); if (g > 1.2) { const e = this.end; this.go = -1; this.end = null; e?.(); return; } }
     cam.position.set(x, y, -d); cam.up.set(0, 1, 0); cam.lookAt(tx, ty, this.go >= 0 ? max(-d + 7, P.z) : 0); cam.fov = 36 + (this.go >= 0 ? 16 * smooth(.3, .9, this.go) : 0); cam.updateProjectionMatrix(); u.uYaw.value = P.yaw;
   }

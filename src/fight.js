@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, clamp, lerp, damp, R } from './core.js';
 import { foes } from './foes.js';
+import { shop } from './shop.js';
 import { VH, MV } from './garage.js';
 import { wild } from './moves.js';
 import { rigModel, shipModel, rocketModel, slashMesh, waveMesh, beamMesh } from './rigs.js';
@@ -26,7 +27,7 @@ export function fight(X) {
   const vs = (o, q = 0) => hyp(o.x - P.x, (o.y ?? 1) - P.y - q, o.z - P.z);
   F.smash = (c, k = 1) => { const s = Math.sign(c.x - P.x || R(-1, 1)); deb.car(c, { x: s * R(6, 13) * k, y: R(9, 14), z: -P.sp * .9 - 12 * k }); c.big = 1; deb.wheels(c, 3, { x: s * 8, z: -P.sp }); deb.crumbs({ x: c.x, y: 1.2, z: c.z }, 26, 10, -P.sp * .9, [.75, .95, 1.1]); parts.sparks({ x: c.x, y: 1, z: c.z }, 50, 20, [9, 4, 1], [0, 0, -P.sp * .8]); sfx('car', { x: c.x, y: 1, z: c.z }); G.stats.car++; };
   const heal = () => { if (has('vamp')) { G.hp = Math.min(100, G.hp + 7); parts.sparks({ x: P.x, y: P.y + 2, z: P.z }, 16, 8, [1, 8, 2], [0, 0, -P.sp], false); } };
-  F.rage = n => { if (G.ult > 0 || calm > 0 || G.mode !== 'play') return; const o = G.rage; G.rage = Math.min(100, G.rage + n * (has('hot') ? .95 : .6)); if (o < 100 && G.rage >= 100) { sfx('armor'); buzz(30); if (!G.ultTip) { G.ultTip = 1; hint(tip('Cuồng Nộ đã đầy! Bấm <kbd>Q</kbd> tung tuyệt chiêu', 'Cuồng Nộ đã đầy! Bấm nút lửa để tung tuyệt chiêu'), 5); } } };
+  F.rage = n => { if (G.ult > 0 || calm > 0 || G.mode !== 'play') return; const o = G.rage; G.rage = Math.min(100, G.rage + n * shop.m.rage * (has('hot') ? .95 : .6)); if (o < 100 && G.rage >= 100) { sfx('armor'); buzz(30); if (!G.ultTip) { G.ultTip = 1; hint(tip('Cuồng Nộ đã đầy! Bấm <kbd>Q</kbd> tung tuyệt chiêu', 'Cuồng Nộ đã đầy! Bấm nút lửa để tung tuyệt chiêu'), 5); } } };
   function bolt(o) { const a = V3(P.x, P.y + 2, P.z - 3), b = V3(o.x, o.y ?? 1, o.z), n = 16; for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n), j = Math.sin(i / n * 3.14) * 1.6; parts.add({ x: p.x + R(-j, j), y: p.y + R(-j, j), z: p.z, vz: -P.sp, life: .2, s0: .55, s1: .1, r: 2, g: 6, b: 12, k: 4 }); } parts.star(o, 4, [2, 6, 12], .18, -P.sp); }
   function zap() { if (!has('thunder')) return; const l = [...E.drones, ...E.mines, ...E.traffic.filter(c => !c.rb)].filter(o => P.z - o.z > -4 && vs(o) < 75).sort((a, b) => vs(a) - vs(b)).slice(0, 3); if (E.boss && E.boss.hp > 0 && l.length < 3) l.push(E.boss); if (!l.length) return; sfx('zap'); for (const o of l) { bolt(o); if (o === E.boss) F.hitBoss(5, o, 'melee', 1); else if (o.v !== undefined && !o.o) { F.smash(o); gain(150, 'Sét đánh'); } else if (o.hp) o.hp -= 3; else o.dead = true; } }
   F.melee = () => { heal(); zap(); };
@@ -59,17 +60,17 @@ export function fight(X) {
     if (f === 'truck' || (f === 'beast' && id === 'super')) { G.ult = 4.5; mech.s.acc = 2; } else if (f === 'eagle') for (let i = 0; i < 14; i++) volley.push(i * .09); else if (f === 'beast' && id === 'tank') { slow(); hell = 3.6; } else if (f === 'beast' && id === 'bus') { slow(); for (let i = 0; i < 12; i++) falls.push({ t: .2 + i * .16, i }); }
     else { wv = { r: 0, max: id === 'cont' && f === 'beast' ? 115 : 95, seen: new Set() }; slow(); if (f === 'beast') { X.S().blast(P.x, P.z - 14, 36, 1.3); X.S().slabs(P.x, P.z - 5, 14, X.soil()); for (const o of E.rocks) if (P.z - o.z < 90 && !o.mine) X.S().shatter(o); dec.add(2, P.x, P.z - 1, 14, 14, R(6)); parts.ring({ x: P.x, y: .1, z: P.z }, 40, [3, 1.4, .5], .7); if (id === 'cont') for (let i = 0; i < 6; i++) falls.push({ t: .3 + i * .22, q: 22 + i * 13 }); } else parts.bubbles(P, 60, 4); }
   };
-  function missile(i, d = 2.6) { const s = i % 2 ? 1 : -1, o = { x: P.x + s * 3, y: P.y + 1, z: P.z - 1, vx: s * R(14, 30), vy: R(4, 22), vz: -(P.sp + 78), t: 0, me: true, ms: 1, d, tg: null }; E.shots.push(o); sfx('shot'); parts.smoke(o, 3, { size: .7, v0: [0, 0, -P.sp * .8], a: .3, life: .5 }); }
+  function missile(i, d = 2.6, soft1 = 0) { const s = i % 2 ? 1 : -1, o = { x: P.x + s * 3, y: P.y + 1, z: P.z - 1, vx: s * R(14, 30), vy: R(4, 22), vz: -(P.sp + 78), t: 0, me: true, ms: 1, d, tg: null }; E.shots.push(o); if (d === 3 && soft1) o.soft = 1; sfx('shot'); parts.smoke(o, 3, { size: .7, v0: [0, 0, -P.sp * .8], a: .3, life: .5 }); }
   F.seek = s => { const l = [...E.drones, ...E.mines].filter(o => o.z < s.z - 4 && s.z - o.z < 200); if (E.boss && E.boss.hp > 0) l.push(E.boss, E.boss); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   // ---------- Đánh trùm ----------
   F.hitBoss = (n, s, how = 'gun', br = 1) => {
-    const b = E.boss; if (!b || b.hp <= 0) return; if (b.iv2 > 0) { sfx('ping', s); parts.sparks(s, 5, 10, [9, 6, 3], [0, 0, -P.sp], false); return; } s = { x: s.x, y: s.y ?? 3, z: s.z };
+    const b = E.boss; if (!b || b.hp <= 0) return; if (how !== 'gun') n *= shop.m.dmg; if (b.iv2 > 0) { sfx('ping', s); parts.sparks(s, 5, 10, [9, 6, 3], [0, 0, -P.sp], false); return; } s = { x: s.x, y: s.y ?? 3, z: s.z };
     if (arm(b) && !b.open) {
       if (how === 'gun') { sfx('ping', s); parts.sparks(s, 8, 12, [9, 6, 3], [0, 0, -P.sp], false); if (G.time - warned > 9) { warned = G.time; hint(b.kind === 'golem' ? 'Đạn không xuyên được đá. Đánh hoặc húc trả những tảng đá nó ném' : b.kind === 'crab' ? 'Đạn không xuyên được mai. Chờ càng nó mắc kẹt rồi áp sát mà đánh' : tip('Đạn không xuyên được giáp. Chờ nó lùi sát rồi <kbd>K</kbd> đánh, hoặc húc bằng <kbd>Shift</kbd>', 'Đạn không xuyên giáp. Chờ nó lùi sát rồi đánh, hoặc giữ <b>Nitro</b> mà húc'), 4.5); } return; }
       b.sh -= how === 'ult' ? 9 : br; F.rage(3); X.hitmark(true); deb.chunk(s, 10, -P.sp, b.kind === 'golem' ? [.2, .14, .11] : [.3, .3, .33], .8); parts.sparks(s, 40, 20, [9, 4, 1], [0, 0, -P.sp]); sfx('tower', s); if (b.sh <= 0) { open(b, 6.5); hint(b.kind === 'golem' ? 'Ngực đá vỡ! Bắn vào lõi' : 'Giáp vỡ! Bắn vào lõi', 2.5); sfx('wall', s); impact(s, 1.7, { stop: .09 }); G.shake = 1.4; gain(800, 'Phá giáp'); } return;
     }
     const d = X.C().cap(b, n * (how !== 'gun' ? 1 : arm(b) ? 1.35 : soft[b.kind] ? (b.open ? 1.9 : .35) : b.open ? 1.8 : .75)); b.hp -= d; X.hitmark(true); sfx('bosshit', s, n > 3 ? 1.8 : 1); parts.star(s, n > 3 ? 9 : 3, b.kind === 'octo' ? [6, 1, 4] : [9, 4, 1], .14, -P.sp); parts.sparks(s, 12, 14, b.kind === 'octo' ? [9, 1, 5] : [9, 4, 1], [0, 0, -P.sp], false); G.score += Math.round(40 * d); F.rage(d * .28);
-    if (b.hp <= 0) { b.die = 0; b.open = 0; sfx('bossdie'); for (const m of E.mines) m.dead = m.safe = true; E.shots = E.shots.filter(q => q.me); noBeam(); }
+    if (b.hp <= 0) { b.die = 0; b.open = 0; X.C().bounty(b); sfx('bossdie'); for (const m of E.mines) m.dead = m.safe = true; E.shots = E.shots.filter(q => q.me); noBeam(); }
   };
   const open = (b, t) => { b.open = t; b.st = 'open'; b.s = 0; }, noBeam = () => { beam.visible = false; };
   F.hide = () => { foe.hide(); rig.g.visible = ship.g.visible = wave.visible = slash.visible = false; noBeam(); W.clear(); wv = null; volley.length = falls.length = 0; hell = 0; };
@@ -83,8 +84,8 @@ export function fight(X) {
   // Nối vòng đấu trường: dời mọi thứ đi đúng một chu kỳ, hoa văn bù lại bằng uShift
   function warp(d) { P.z += d; U.uShift.value -= d; X.cam.position.z += d; for (const k of ['cores', 'drones', 'shots', 'mines', 'traffic', 'walls', 'lasers', 'rocks', 'bursts', 'haz']) for (const o of E[k]) { o.z += d; if (o.rb) { const t = o.rb.translation(); o.rb.setTranslation({ x: t.x, y: t.y, z: t.z + d }, false); } } for (const p of parts.l) p.z += d; deb.shift(d); dec.shift(d); W.shift(d); X.S().shift(d); if (E.boss) E.boss.z += d; X.post.cut = true; }
   const eshot = (x, y, z, sx = 0, v = 62) => { const T = Math.max(.25, (P.z - z) / (v + P.sp)); E.shots.push({ x, y, z, vx: (P.x + P.vx * T * .5 + sx - x) / T, vy: (P.y + (P.y > 5 ? 0 : 1.6) - y) / T, vz: v, t: 0 }); };
-  F.eshot = eshot; F.warp = warp; F.noBeam = noBeam;
-  function dying(b, dt, r) { const o = Math.floor(b.die / .2); b.die += dt; if (Math.floor(b.die / .2) !== o) { explode({ x: b.x + R(-r, r), y: Math.max(1, b.y + R(-2, 4)), z: b.z - R(0, 8) }, 1.7, -P.sp); deb.chunk({ x: b.x, y: b.y + 1, z: b.z - 3 }, 14, -P.sp, [.25, .25, .28], 1.3); } b.dist = damp(b.dist, 30, 1, dt); if (b.kind === 'ship') { b.y -= b.die * 14 * dt; b.roll = (b.roll || 0) + dt * .5; } if (b.die > 2.3 && G.mode === 'play') { explode(b, 4, -P.sp); G.score += 3000; F.hide(); E.boss = null; X.beaten(b.kind); return true; } }
+  F.missile = missile; F.bolt = bolt; F.eshot = eshot; F.warp = warp; F.noBeam = noBeam;
+  function dying(b, dt, r) { const o = Math.floor(b.die / .2); b.die += dt; if (Math.floor(b.die / .2) !== o) { explode({ x: b.x + R(-r, r), y: Math.max(1, b.y + R(-2, 4)), z: b.z - R(0, 8) }, 1.7, -P.sp); deb.chunk({ x: b.x, y: b.y + 1, z: b.z - 3 }, 14, -P.sp, [.25, .25, .28], 1.3); } b.dist = damp(b.dist, 30, 1, dt); if (b.kind === 'ship') { b.y -= b.die * 14 * dt; b.roll = (b.roll || 0) + dt * .5; } if (b.die > 3 && G.mode === 'play') { G.score += 3000; F.hide(); E.boss = null; X.ST().slain(b); return true; } }
   const doors = (m, b, dt) => { b.dk = damp(b.dk || 0, b.open > 0 || b.die !== undefined ? 1 : 0, 9, dt); for (const d of m.doors) { d.position.x = d.s * b.dk * m.slide; d.rotation.y = d.s * b.dk * .5; } const u = m.core.material.uniforms; u.t.value = b.t; b.open > 0 ? u.c.value.setRGB(12, 5 + 3 * Math.sin(b.t * 16), 1) : u.c.value.setRGB(6, .5, .3); };
   function rigStep(b, dt) {
     if (P.z < -1800) warp(600); if (b.die !== undefined) { if (dying(b, dt, 3)) return; } else {
