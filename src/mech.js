@@ -1,33 +1,9 @@
 import * as THREE from 'three';
-import { plate, spike, tooth, feather, piston, bellows, pipe, gear, fender, curved, hull, shell, sabre, rib, wheel, rbox } from './geo.js';
+import { detail, plate, spike, tooth, feather, piston, bellows, pipe, gear, fender, curved, hull, shell, sabre, rib, wheel, rbox } from './geo.js';
 import { U, NOISE, clamp, lerp, smooth, rng, R, LITE } from './core.js';
-const V = (a) => new THREE.Vector3(...a), { sin, cos, PI, max, min, abs } = Math;
-// ---------- Khuôn mảnh ghép ----------
-// Loại mảnh: [hình, vật liệu]
-const CLS = { R: 'paint', A: 'paint', F: 'paint', N: 'paint', D: 'dark', K: 'dark', S: 'dark', C: 'chrome', T: 'chrome', B: 'chrome', H: 'chrome', G: 'chrome', W: 'wheel', L: 'glow', X: 'glass', Y: 'bone', P: 'chrome', Q: 'paint', U: 'paint', J: 'steel', V: 'paint' };
-const RED = [.5, .03, .016], DK = [.055, .058, .066], CH = [.8, .8, .82], GUN = [.2, .2, .22], WHITE = [1, 1, 1], EYE = [9, 1.1, .5], ORG = [6, 2.2, .5];
-const COL = { paint: RED, dark: DK, chrome: CH, steel: CH, wheel: WHITE, glow: ORG, glass: [.02, .025, .035], bone: [.82, .8, .76] };
-// ---------- Khung xương + ô gắn mảnh ----------
-class Form {
-  constructor() { this.root = new THREE.Object3D(); this.b = { root: this.root }; this.s = {}; for (const k in CLS) this.s[k] = []; this.w = {}; }
-  bone(n, p, pos, rot = [0, 0, 0], sc = 1) { const o = new THREE.Object3D(); o.position.set(...pos); o.rotation.set(...rot); o.scale.setScalar(sc); this.b[p].add(o); o.rest = o.rotation.clone(); o.p0 = o.position.clone(); this.b[n] = o; return o; }
-  add(c, bone, pos, sc, rot = [0, 0, 0], col) { const m = new THREE.Matrix4().compose(V(pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), V(sc)); this.s[c].push({ b: this.b[bone], m, col: col || COL[CLS[c]] }); }
-  // đặt mảnh nối từ p0 đến p1, mặt gờ quay về hướng out
-  seg(c, bone, p0, p1, w, d, col, out = [0, 0, 1]) {
-    const a = V(p0), b = V(p1), Y = b.clone().sub(a), l = Y.length(); Y.normalize(); let Z = V(out); Z.addScaledVector(Y, -Z.dot(Y)); if (Z.lengthSq() < 1e-4) Z = abs(Y.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), Z.addScaledVector(Y, -Z.dot(Y)); Z.normalize(); const X = Y.clone().cross(Z);
-    const m = new THREE.Matrix4().makeBasis(X.multiplyScalar(w), Y.multiplyScalar(l), Z.multiplyScalar(d)).setPosition(a.add(b).multiplyScalar(.5)); this.s[c].push({ b: this.b[bone], m, col: col || COL[CLS[c]] });
-  }
-  limb(bone, L, r, s, spk = true) { // một đốt chân máy móc: lõi, piston, giáp, gai
-    this.seg('K', bone, [0, 0, 0], [0, -L, 0], r * .8, r * .8); this.add('G', bone, [s * r * .3, 0, 0], [r * .7, r * 1.7, r * 1.7]); this.add('K', bone, [0, 0, 0], [r * 1.25, r * 1.5, r * 1.25], [0, 0, PI / 2]);
-    this.seg('P', bone, [s * r * .5, -.05, r * .55], [s * r * .2, -L * .92, r * .4], r * .4, r * .4); this.seg('P', bone, [-s * r * .5, -.05, r * .45], [-s * r * .2, -L * .92, r * .4], r * .34, r * .34);
-    this.seg('B', bone, [0, -L * .2, r * .5], [0, -L * .7, r * .65], r * .45, r * .3);
-    this.seg('A', bone, [s * r * .5, r * .5, -.02], [s * r * .55, -L * .6, 0], r * 1.7, r * .9, RED, [s, 0, -.3]); this.seg('A', bone, [s * r * .15, -L * .1, -r * .5], [s * r * .1, -L * .98, -r * .4], r * 1.25, r * .7, [.5, .035, .02], [s * .4, 0, -1]); this.seg('A', bone, [s * r * .5, -L * .5, r * .1], [s * r * .4, -L * 1.02, 0], r * 1.1, r * .7, DK, [s, 0, .2]);
-    this.seg('R', bone, [-s * r * .5, -L * .15, 0], [-s * r * .45, -L * .75, 0], r * .2, r * .8, [.4, .03, .02]);
-    if (spk) { this.seg('S', bone, [0, -L * .15, r * .4], [s * r * .7, L * .3, r * 2.2], r * .5, r * .3, GUN); this.seg('S', bone, [0, -L * .5, r * .4], [s * r * .5, -L * .2, r * 1.9], r * .4, r * .25, GUN); }
-  }
-  paw(bone, r, s, n = 4) { this.add('D', bone, [0, -.08, -r * .5], [r * 1.5, r * .7, r * 1.8]); this.seg('A', bone, [0, .05, r * .5], [0, 0, -r * 1.6], r * 1.6, r * .7, RED, [0, 1, 0]); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * r * .5; this.seg('D', bone, [x, -.05, -r * .9], [x * 1.25, -.1, -r * 1.9], r * .36, r * .4, GUN); this.seg('Y', bone, [x * 1.25, -.05, -r * 1.8], [x * 1.4, -r * .75, -r * 3], r * .26, r * .34); } }
-}
-function truck() {
+import { Form, CLS, COL, RED, DK, CH, GUN, WHITE, EYE, ORG, STEEL, EDGE, RED2, BLK, BONE, V, sin, cos, PI, max, min, abs } from './form.js';
+import { BUILD, CAR } from './beasts.js';
+export function truck() {
   const f = new Form(); f.bone('body', 'root', [0, 0, 0]); const b = 'body', q = (c, ...a) => f.add(c, b, ...a);
   q('D', [0, .78, .2], [1.0, .4, 8.4]); q('D', [0, 1.05, -2.9], [1.5, .9, 2.4]);
   // lưới tản nhiệt, cản, đèn
@@ -58,8 +34,7 @@ function truck() {
   for (let i = 0; i < 6; i++) q('T', [.72, 1.65 + i * .38, 1.38], [.035, .32, .035], [0, 0, PI / 2]); q('C', [0, .92, 4.2], [2.3, .1, .08]); q('C', [0, .62, 4.22], [.62, .24, .03], [0, 0, 0], [.75, .75, .7]);
   f.wheels = [...f.s.W]; return f;
 }
-const STEEL = [.42, .42, .45], EDGE = [.72, .72, .75], RED2 = [.36, .022, .014], BLK = [.03, .031, .036], BONE = [.86, .82, .74];
-function beast() { // dáng mãnh thú: ngực nở, vai cao, lưng xuôi, đầu to ngẩng, bờm lưỡi thép
+export function beast() { // dáng mãnh thú: ngực nở, vai cao, lưng xuôi, đầu to ngẩng, bờm lưỡi thép
   const f = new Form(), sg = (c, ...a) => f.seg(c, ...a);
   f.bone('body', 'root', [0, 2.9, 0]); f.bone('chest', 'body', [0, .15, -1.1]); f.bone('hips', 'body', [0, -.1, 1.45]); f.bone('neck', 'chest', [0, .62, -.95], [.62, 0, 0]); f.bone('head', 'neck', [0, .08, -.95], [-.72, 0, 0], 1.42); f.bone('jaw', 'head', [0, -.2, .02], [-.08, 0, 0]);
   const c = 'chest', b = 'body', h = 'hips', H = 'head', J = 'jaw';
@@ -124,7 +99,7 @@ function beast() { // dáng mãnh thú: ngực nở, vai cao, lưng xuôi, đầ
   let p = h; for (let i = 0; i < 9; i++) { const n = 't' + i, r = .56 * (1 - i * .075); f.bone(n, p, [0, i ? 0 : .12, i ? .5 : .7], [i < 3 ? .1 : -.13, 0, 0]); f.add('K', n, [0, 0, .25], [r * .85, .54, r * .85], [PI / 2, 0, 0]); sg('U', n, [0, r * .36, -.06], [0, r * .33, .58], r * 1.1, r * .5, i % 2 ? RED2 : RED, [0, 1, 0]); for (const s of [-1, 1]) sg('U', n, [s * r * .4, -.02, -.04], [s * r * .38, -.02, .56], r * .8, r * .4, BLK, [s, 0, 0]); sg('J', n, [0, r * .5, .05], [0, r * 1.35, .72], r * .26, r * .8, i % 2 ? GUN : STEEL, [0, 1, -.6]); p = n; }
   sg('J', 't8', [0, 0, .35], [0, .35, 2.3], .2, .8, EDGE, [0, -1, 0]); for (const s of [-1, 1]) { sg('J', 't8', [s * .05, 0, .3], [s * .72, .12, 1.5], .16, .6, STEEL, [-s, 0, .2]); sg('J', 't7', [s * .1, 0, .3], [s * .75, .1, 1.05], .14, .45, RED, [-s, 0, .2]); } return f;
 }
-function eagle() {
+export function eagle() {
   const f = new Form(); f.bone('body', 'root', [0, 0, 0]); f.bone('neck', 'body', [0, .3, -1.5], [.35, 0, 0]); f.bone('head', 'neck', [0, .1, -1.05], [-.4, 0, 0], 1.15); f.bone('jaw', 'head', [0, -.16, -.1], [-.12, 0, 0]); f.bone('tail', 'body', [0, 0, 1.7]);
   const b = 'body'; f.add('K', b, [0, 0, 0], [.95, 3.2, .85], [PI / 2, 0, 0]); f.add('D', b, [0, .1, -.6], [1.0, .75, 1.5]); f.add('L', b, [0, -.3, -.4], [.6, .3, 1.4], [0, 0, 0], ORG);
   for (let i = 0; i < 9; i++) { const z = -1.5 + i * .38, r = 1.5 - abs(i - 2.6) * .13; f.add('H', b, [0, -.05, z], [r, r * .95, 1.5]); f.seg('S', b, [0, .5, z], [0, 1.0, z + .8], .3, .15, i % 2 ? GUN : [.4, .03, .02], [1, 0, 0]); }
@@ -146,7 +121,7 @@ function eagle() {
   }
   for (let i = 0; i < 11; i++) { const a = (i - 5) * .13; f.seg('F', 'tail', [sin(a) * .3, -abs(i - 5) * .015, 0], [sin(a) * 3.1, -abs(i - 5) * .05, cos(a) * 3.1], .5, .1, i % 2 ? [.06, .06, .07] : RED, [0, 1, 0]); } f.add('D', 'tail', [0, 0, .1], [.7, .35, .7]); f.seg('A', 'tail', [0, .1, -.4], [0, .1, .9], .8, .4, RED, [0, 1, 0]); return f;
 }
-function shark() {
+export function shark() {
   const f = new Form(), N = 10, SK = [.018, .02, .026], SK2 = [.045, .048, .056], prof = [1.0, 1.22, 1.32, 1.28, 1.15, .98, .78, .58, .4, .26]; f.bone('body', 'root', [0, 0, 0]); f.bone('s0', 'body', [0, 0, -2.4]); for (let i = 1; i < N; i++) f.bone('s' + i, 's' + (i - 1), [0, 0, .8]);
   for (let i = 0; i < N; i++) {
     const n = 's' + i, r = prof[i], r2 = prof[min(N - 1, i + 1)]; f.add('K', n, [0, 0, .3], [r * .9, .8, r], [PI / 2, 0, 0]); f.add('H', n, [0, 0, 0], [r * 1.8, r * 1.95, 1.5], [0, 0, 0], GUN); if (i % 2 === 0) f.add('G', n, [0, 0, .2], [.2, r, r], [0, PI / 2, 0]);
@@ -166,21 +141,22 @@ function shark() {
   for (let i = 0; i < 9; i++) f.seg('F', 's3', [0, .9, -.5 + i * .17], [0, 3.0 - i * .24, 1.15 + i * .07], .46, .14, i % 3 === 1 ? RED : SK, [1, 0, 0]); f.bone('fin', 's9', [0, 0, .5]); for (let i = 0; i < 10; i++) { f.seg('F', 'fin', [0, .05, i * .05], [0, 2.7 - i * .22, 1.9 - i * .06], .36, .12, i % 4 === 1 ? RED : SK, [1, 0, 0]); f.seg('F', 'fin', [0, -.05, i * .05], [0, -1.9 + i * .16, 1.4 - i * .05], .32, .12, i % 4 === 1 ? RED : SK, [1, 0, 0]); } return f;
 }
 // ---------- Chuyển động từng loài ----------
-const pose = (f, n, x = 0, y = 0, z = 0) => { const o = f.b[n]; o.rotation.set(o.rest.x + x, o.rest.y + y, o.rest.z + z); };
+const pose = (f, n, x = 0, y = 0, z = 0) => { const o = f.b[n]; if (!o) return; o.rotation.set(o.rest.x + x, o.rest.y + y, o.rest.z + z); };
 const ANIM = {
   truck(f, s) { const b = f.b.body; b.position.y = sin(s.t * 31) * .012 + sin(s.t * 7) * .015; b.rotation.set(-s.acc * .02, 0, s.steer * -.045); for (const w of f.wheels) w.spin = true; },
   beast(f, s) {
-    const g = clamp(s.speed / 42, 0, 1), a = s.air, p = s.ph, run = g * (1 - a), idle = 1 - g; f.b.body.position.y = 2.86 + run * (sin(p * 2 + .6) * .1 + sin(p + .5) * .22) - (1 - g) * .02 * sin(s.t * 2) + s.crouch * -.5; f.b.body.rotation.set(run * cos(p + .3) * .11 + a * s.vy * .018, 0, -s.steer * .16);
+    const g = clamp(s.speed / 42, 0, 1), a = s.air, p = s.ph, run = g * (1 - a), idle = 1 - g; const w = f.gait ?? 1; f.b.body.position.y = (f.y0 ?? 2.86) + run * (sin(p * 2 + .6) * .1 + sin(p + .5) * .22 * w) - (1 - g) * .02 * sin(s.t * 2) + s.crouch * -.5; f.b.body.rotation.set(run * cos(p + .3) * .11 * w + a * s.vy * .018, 0, -s.steer * .16);
     pose(f, 'chest', run * sin(p + .2) * .13, -s.steer * .1); pose(f, 'hips', -run * sin(p + .2) * .2, s.steer * .12); pose(f, 'neck', -run * cos(p) * .12 + s.roar * .55 + a * .1, -s.steer * .18); pose(f, 'head', run * cos(p + .5) * .1 - s.roar * .2, -s.steer * .2, s.roar * sin(s.t * 40) * .04); pose(f, 'jaw', -s.roar * .75 - .06 * run * (1 + sin(p)) - .05 * idle * sin(s.t * 2));
     const L = (S, o, claw) => { const q = p + o, sw = sin(q), lift = max(0, cos(q)); pose(f, 'fu' + S, run * sw * .85 + a * .9 + claw * 1.3, 0, claw * .3); pose(f, 'fl' + S, run * lift * 1.15 + a * .3 - claw * .6 * 0, 0, 0); pose(f, 'fp' + S, -run * (lift * 1.3 + sw * .4) + a * -.5); }, H = (S, o) => { const q = p + o, sw = sin(q), lift = max(0, cos(q)); pose(f, 'hu' + S, run * sw * .8 - a * .9); pose(f, 'hl' + S, -run * lift * .8 + a * .5); pose(f, 'hm' + S, run * lift * .5 - a * .3); pose(f, 'hp' + S, -run * (lift * .7 + sw * .5)); };
-    L('L', 0, s.claw); L('R', .55, s.clawR || 0); H('L', 2.7); H('R', 3.2); for (let i = 0; i < 9; i++) pose(f, 't' + i, run * sin(p - i * .45) * .07 + idle * .02 * sin(s.t * 1.5 - i * .5), sin(s.t * 2.2 - i * .55) * .09 + s.steer * .07);
+    if (f.bi) { pose(f, 'fuL', -.3 + s.claw * .9); pose(f, 'fuR', -.3 + (s.clawR || 0) * .9); H('L', 0); H('R', PI); } else { const d = f.trot ? PI : .55; L('L', 0, s.claw); L('R', d, s.clawR || 0); H('L', f.trot ? PI + .5 : 2.7); H('R', f.trot ? .5 : 3.2); } for (let i = 0; i < 8; i++) pose(f, 'k' + i, sin(s.t * 1.7 - i * .5) * .1 + run * sin(p - i * .4) * .07 - s.roar * (i ? .28 : .1) - s.claw * .12, 0, sin(s.t * 1.3 - i * .4) * .07 - s.steer * .06); for (const [S, g2] of [['L', -1], ['R', 1]]) pose(f, 'ear' + S, 0, g2 * (sin(s.t * 1.9) * .1 + s.roar * .4 + run * sin(p * 2) * .1)); for (let i = 0; i < 9; i++) pose(f, 't' + i, run * sin(p - i * .45) * .07 + idle * .02 * sin(s.t * 1.5 - i * .5), sin(s.t * 2.2 - i * .55) * .09 + s.steer * .07);
   },
   eagle(f, s) {
+    if (f.anim) return f.anim(f, s);
     const amp = lerp(.16, .62, s.flap), w = s.ph2, k = [.75, .6, .5]; f.b.body.rotation.set(0, 0, 0); f.b.body.position.y = -sin(w) * amp * .5;
     for (const [S, g] of [['L', -1], ['R', 1]]) for (let i = 0; i < 3; i++) { const v = sin(w - i * .75) * amp * k[i] + [.16, -.05, -.1][i] + s.fold * [-.5, .2, .3][i]; pose(f, 'w' + (i + 1) + S, cos(w - i * .6) * amp * .18, g * (-s.fold * [-.7, 1.5, -1.6][i] * -1 + [-.1, .16, -.12][i]), g * v); }
     pose(f, 'neck', -s.pitch * .5 + s.roar * .3, -s.steer * .25); pose(f, 'head', s.pitch * .3, -s.steer * .25, s.steer * .2); pose(f, 'jaw', -s.roar * .7); pose(f, 'tail', -s.pitch * .5 + sin(w) * .06, 0, s.steer * .35); for (const S of ['L', 'R']) { pose(f, 'lg' + S, s.claw * -.9); pose(f, 'lk' + S, s.claw * 1.6); }
   },
-  shark(f, s) { const w = s.ph3; for (let i = 0; i < 10; i++) pose(f, 's' + i, s.pitch * -.05, sin(w - i * .55) * (.02 + i * .016) + s.steer * (i ? .06 : -.2)); pose(f, 'fin', 0, sin(w - 6) * .3); pose(f, 'head', s.pitch * .15 + s.roar * .22, -s.steer * .12); pose(f, 'jaw', -s.roar * .7 - .07 - .05 * sin(s.t * 1.7)); for (const [S, g] of [['L', -1], ['R', 1]]) pose(f, 'pf' + S, s.pitch * .3, 0, g * (s.steer * g * .35 + sin(s.t * 1.8) * .07)); },
+  shark(f, s) { if (f.anim) return f.anim(f, s); const w = s.ph3; for (let i = 0; i < 10; i++) pose(f, 's' + i, s.pitch * -.05, sin(w - i * .55) * (.02 + i * .016) + s.steer * (i ? .06 : -.2)); pose(f, 'fin', 0, sin(w - 6) * .3); pose(f, 'head', s.pitch * .15 + s.roar * .22, -s.steer * .12); pose(f, 'jaw', -s.roar * .7 - .07 - .05 * sin(s.t * 1.7)); for (const [S, g] of [['L', -1], ['R', 1]]) pose(f, 'pf' + S, s.pitch * .3, 0, g * (s.steer * g * .35 + sin(s.t * 1.8) * .07)); },
 };
 // ---------- Robot ----------
 export const FORMS = ['truck', 'beast', 'eagle', 'shark'];
@@ -192,20 +168,34 @@ function greeble(f, seed, amt) {
 }
 export class Mech {
   constructor(scene) {
-    this.f = { truck: truck(), beast: greeble(beast(), 1, .95), eagle: greeble(eagle(), 2, .75), shark: greeble(shark(), 3, .5) }; this.cur = 'truck'; this.from = null; this.k = 1; this.uHeat = { value: 0 }; this.group = scene;
+    this.cur = 'truck'; this.from = null; this.k = 1; this.uHeat = { value: 0 }; this.group = scene; this.im = {}; this.parts = [];
     const G = { R: rbox(.075, 3), A: plate(), F: feather(), N: fender(), D: rbox(.09, 2), K: bellows(), S: spike(), C: rbox(.07, 2), T: pipe(), P: piston(), B: spike(), H: rib(), G: gear(), W: wheel(), L: rbox(.1, 2), X: rbox(.05, 2), Y: tooth(), Q: curved(), U: hull(), J: sabre(), V: shell() };
     const tx = this.grime(), PM = o => { if (!LITE) return new THREE.MeshPhysicalMaterial(o); const { clearcoat, clearcoatRoughness, ...q } = o; return new THREE.MeshStandardMaterial(q); }, std = o => this.patch(PM({ map: tx.c, roughnessMap: tx.r, ...(LITE ? {} : { bumpMap: tx.r, bumpScale: 1.2 }), ...o }));
     const M = { paint: std({ metalness: .55, roughness: .62, clearcoat: .7, clearcoatRoughness: .22, envMapIntensity: 1.5, side: THREE.DoubleSide }), dark: std({ metalness: .85, roughness: .62, envMapIntensity: 1.5 }), chrome: std({ metalness: 1, roughness: .36, envMapIntensity: 1.35, side: THREE.DoubleSide }), steel: std({ metalness: .95, roughness: .4, clearcoat: .5, clearcoatRoughness: .25, envMapIntensity: 1.4, side: THREE.DoubleSide }), glow: new THREE.MeshBasicMaterial(), glass: this.patch(PM({ metalness: .9, roughness: .06, envMapIntensity: 1.6 })), bone: this.patch(PM({ metalness: .35, roughness: .3, envMapIntensity: 1.3, emissive: 0x2a2622 })) };
     M.glow.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.a=0.;'); }; const rub = this.patch(PM({ color: 0x0a0a0b, roughness: .8 })); this.M = M;
+    this.K = { G, M, rub }; const vc = o => detail(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), { sc: 1.1, amt: .22 }); this.pm = { paint: vc({ metalness: .55, roughness: .26, envMapIntensity: 1.5 }), trim: vc({ metalness: .8, roughness: .42, envMapIntensity: 1.5 }), glass: new THREE.MeshStandardMaterial({ color: 0x05070b, metalness: .9, roughness: .08, envMapIntensity: 1.5 }), lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+    this.s = this.st0(); this.root = new THREE.Object3D(); this.setCar('truck');
+  }
+  // Đổi xe: dựng lại bốn hình dạng rồi ghép cặp mảnh
+  setCar(id) {
+    if (this.id === id) return; this.id = id; const scene = this.group, { G, M, rub } = this.K; const K0 = this.kept ||= {}; for (const c in this.im) scene.remove(this.im[c]); for (const p of this.parts) scene.remove(p.o);
+    if (K0[id]) { ({ f: this.f, parts: this.parts, im: this.im, n: this.n } = K0[id]); for (const c in this.im) scene.add(this.im[c]); for (const p of this.parts) scene.add(p.o); return this.setColors(1); }
+    this.f = BUILD(id, greeble); this.parts = (this.f.truck.parts || []).map((p, i) => { const o = new THREE.Mesh(p.g, this.pm[p.m]); o.castShadow = p.m !== 'lit'; o.frustumCulled = false; o.matrixAutoUpdate = false; o.d = new THREE.Vector3(Math.sin(i * 2.4) * 2.4, 1.5 + i % 3, (p.z || 0) * 1.2); scene.add(o); return { ...p, o }; });
     const r = rng(8), P = new THREE.Vector3(); this.im = {}; this.n = 0;
     for (const n of FORMS) { this.f[n].root.updateMatrixWorld(true); ANIM[n](this.f[n], this.st0()); }
     for (const c in CLS) { // ghép cặp mảnh giữa các dạng theo vị trí gần nhau
       const cnt = max(...FORMS.map(n => this.f[n].s[c].length)); if (!cnt) continue; for (const n of FORMS) { const f = this.f[n], a = f.s[c]; f.root.updateMatrixWorld(true); for (const s of a) { P.setFromMatrixPosition(s.m).applyMatrix4(s.b.matrixWorld); s.key = P.z * 2 + P.x * .6; } a.sort((x, y) => x.key - y.key); const out = [], y0 = n === 'truck' ? 1.4 : n === 'beast' ? 2.4 : 0; for (let i = 0; i < cnt; i++) { const e = a.length && a[Math.floor(i * a.length / cnt)]; out.push(null); if (a.length === cnt) out[i] = a[i]; } if (a.length < cnt) { const used = new Set(); for (let i = 0; i < a.length; i++) { let j = Math.floor(i * cnt / a.length); while (used.has(j)) j++; used.add(j); out[j] = a[i]; } for (let i = 0; i < cnt; i++) if (!out[i]) out[i] = { b: f.b.body, m: new THREE.Matrix4().makeScale(1e-3, 1e-3, 1e-3).setPosition((r() - .5) * .8, n === 'truck' ? y0 : 0, (r() - .5) * 2.5), col: COL[CLS[c]], hid: true }; } f.s[c] = out; }
       const m = new THREE.InstancedMesh(G[c], c === 'W' ? [rub, M.chrome] : M[CLS[c]], cnt); m.frustumCulled = false; m.castShadow = c !== 'L'; m.receiveShadow = c !== 'L'; m.rnd = Array.from({ length: cnt }, () => ({ d: r(), ax: new THREE.Vector3(r() - .5, r() - .5, r() - .5).normalize(), sp: 2 + r() * 5, out: .6 + r() * 1.7 })); m.setColorAt(0, new THREE.Color()); scene.add(m); this.im[c] = m; this.n += cnt;
     }
-    this.root = new THREE.Object3D(); this.s = this.st0(); this.setColors(1);
+    this.setColors(1); K0[id] = { f: this.f, parts: this.parts, im: this.im, n: this.n };
   }
-  st0() { return { t: 0, ph: 0, ph2: 0, ph3: 0, speed: 0, steer: 0, acc: 0, air: 0, vy: 0, crouch: 0, roar: 0, claw: 0, flap: .5, fold: 0, pitch: 0 }; }
+  // Tượng đứng yên của một xe, cho phòng trưng bày
+  still(id) {
+    const g = new THREE.Group(), f = CAR[id](), { G, M, rub } = this.K; f.root.updateMatrixWorld(true); ANIM.truck(f, this.st0()); f.root.updateMatrixWorld(true);
+    for (const c in CLS) { const a = f.s[c] || []; if (!a.length) continue; const m = new THREE.InstancedMesh(G[c], c === 'W' ? [rub, M.chrome] : M[CLS[c]], a.length), k = new THREE.Color(); a.forEach((e, i) => { m.setMatrixAt(i, M4.multiplyMatrices(e.b.matrixWorld, e.m)); m.setColorAt(i, k.setRGB(...e.col)); }); m.frustumCulled = false; m.castShadow = c !== 'L'; g.add(m); }
+    for (const p of f.parts || []) { const o = new THREE.Mesh(p.g, this.pm[p.m]); o.frustumCulled = false; o.castShadow = p.m !== 'lit'; o.applyMatrix4(f.b.body.matrixWorld); g.add(o); } return g;
+  }
+  st0() { return { t: 0, ph: 0, ph2: 0, ph3: 0, speed: 0, steer: 0, acc: 0, air: 0, vy: 0, crouch: 0, roar: 0, atk: 0, claw: 0, flap: .5, fold: 0, pitch: 0 }; }
   patch(m) { m.onBeforeCompile = s => { s.uniforms.uHeat = this.uHeat; s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vI;varying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvI=float(gl_InstanceID);vL=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vI;varying vec3 vL;uniform float uHeat,uTime;${NOISE}`).replace('#include <map_fragment>', `#include <map_fragment>
       {float h=h11(vI*3.1);vec2 q=abs(vL.x)>.42?vL.zy:(abs(vL.y)>.42?vL.xz:vL.xy);vec2 fw=fwidth(q)*1.3;vec2 e=abs(abs(q)-.4);vec2 in2=step(abs(q),vec2(.405));float g=max((1.-smoothstep(.006,.012+fw.x,e.x))*in2.y,(1.-smoothstep(.006,.012+fw.y,e.y))*in2.x)*step(.35,h);
        g=max(g,(1.-smoothstep(.008,.016+fw.y,abs(q.y-(h-.5)*.5)))*in2.x*step(.72,h));vec2 b=abs(q)-.345;float bl=length(b);g=max(g,smoothstep(.026,.02,bl)*smoothstep(.012,.018,bl)*step(.5,h));diffuseColor.rgb*=1.-.75*g;
@@ -220,9 +210,11 @@ export class Mech {
   morph(to, dur = 1) { if (to === this.cur) return; this.from = this.cur; this.cur = to; this.k = 0; this.dur = dur; }
   get morphing() { return this.k < 1; }
   update(dt, wheelRot) {
+    if (this.off) { this.k = 1; for (const n in this.im) this.im[n].visible = false; for (const p of this.parts) p.o.visible = false; return; }
     const s = this.s; s.t += dt; s.ph += dt * (3 + s.speed * .19); s.ph2 += dt * lerp(2.6, 8.5, s.flap); s.ph3 += dt * (3 + s.speed * .1);
     if (this.k < 1) { this.k = min(1, this.k + dt / this.dur); this.setColors(this.k); } const K = this.k; this.uHeat.value = K < 1 ? sin(K * PI) : 0;
     const B = this.f[this.cur], A = K < 1 ? this.f[this.from] : null; for (const [f, n] of [[B, this.cur], [A, this.from]]) if (f) { ANIM[n](f, s); f.root.position.copy(this.root.position); f.root.quaternion.copy(this.root.quaternion); f.root.scale.copy(this.root.scale); f.root.updateMatrixWorld(true); }
+    for (const p of this.parts) { const b = this.cur === 'truck' ? this.f.truck : this.from === 'truck' && A ? A : null, t = this.cur === 'truck' ? K : 1 - K; p.o.visible = !!b && t > .02; if (!p.o.visible) continue; const k = smooth(.1, .95, t), q = 1 - k; M5.makeScale(k, k, k).setPosition(p.o.d.x * q, p.o.d.y * q + 1.4 * q, p.o.d.z * q); p.o.matrix.multiplyMatrices(b.b.body.matrixWorld, M5); p.o.matrixWorldNeedsUpdate = true; }
     const m = M4, wr = R4.makeRotationX(-wheelRot);
     for (const n in this.im) {
       const im = this.im[n], a = im.instanceMatrix.array, sb = B.s[n], sa = A && A.s[n];

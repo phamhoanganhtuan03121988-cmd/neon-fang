@@ -65,3 +65,14 @@ export function detail(m, { sc = 1, panel = 0, amt = .5, bump = 0 } = {}) {
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bump ? `{float hB=(dA*2.+dB)*${bump.toFixed(2)};vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2);normal=normalize(abs(dt)*normal+gd);}` : ''}`); };
   m.customProgramCacheKey = () => ['dt', sc, panel, amt, bump].join(); return m;
 }
+
+// Khối thon theo trục z. P: [z, y giữa, nửa rộng, cao lên, cao xuống]; k < 1 thì tiết diện vuông hơn
+export function loft(P, nu = 16, nv = 12, k = .8, ang = .6) {
+  const n = P.length - 1, q = v => Math.sign(v) * abs(v) ** k, at = (u, c) => { const x = u * n, i = min(n - 1, Math.floor(x)), t = x - i, a = P[max(0, i - 1)][c], b = P[i][c], d = P[i + 1][c], e = P[min(n, i + 2)][c]; return b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
+  return grid(lo(nu, Math.ceil(nu * .7)), lo(nv, Math.ceil(nv * .75)), (u, v) => { const a = v * PI * 2, s = sin(a); return [q(cos(a)) * max(.01, at(u, 2)), at(u, 1) + q(s) * max(.01, s > 0 ? at(u, 3) : at(u, 4)), at(u, 0)]; }, { ang, flip: P[n][0] > P[0][0] });
+}
+// Ống cong thuôn theo đường qua các điểm; r(u) là bán kính, f bẹt theo trục phụ
+export function tube(pts, r, nu = 14, nv = 8, f = 1, ang = .8) {
+  const c = new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), N = lo(nu, Math.ceil(nu * .7)), F = c.computeFrenetFrames(N), M = Array.from({ length: N + 1 }, (_, i) => c.getPointAt(i / N));
+  return grid(N, lo(nv, max(4, Math.ceil(nv * .7))), (u, v, i) => { const a = v * PI * 2, R = typeof r === 'function' ? r(u) : r * (1 - u * .92), x = cos(a) * R, y = sin(a) * R * f, n = F.normals[i], b = F.binormals[i], p = M[i]; return [p.x + n.x * x + b.x * y, p.y + n.y * x + b.y * y, p.z + n.z * x + b.z * y]; }, { ang, flip: true });
+}

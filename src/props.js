@@ -9,6 +9,7 @@ const tab = (t, z) => { if (z <= t[0][0]) return t[0][1]; for (let i = 1; i < t.
 const TYPES = {
   sedan: { L: 2.32, w: .93, zw: 1.38, rw: .35, belt: [[-2.32, .6], [-2.1, .72], [-1, .86], [.6, .93], [1.7, .95], [2.32, .86]], hood: [[-2.32, .56], [-2.15, .74], [-1.6, .84], [-.8, .93], [1.5, .98], [2.1, .98], [2.32, .86]], g0: -1.0, g1: 1.75, gr: .5, gs: .52, top: 1.42, wb: .82, wt: .6 },
   suv: { L: 2.3, w: .97, zw: 1.4, rw: .4, belt: [[-2.3, .74], [-2.1, .92], [-1, 1.03], [1.8, 1.08], [2.3, 1.02]], hood: [[-2.3, .7], [-2.18, .95], [-1.6, 1.03], [-.9, 1.09], [2.1, 1.12], [2.3, 1.05]], g0: -1.05, g1: 2.18, gr: .5, gs: .2, top: 1.78, wb: .86, wt: .7 },
+  hyper: { L: 2.3, w: 1.0, zw: 1.43, rw: .378, nw: 1, belt: [[-2.3, .36], [-1.95, .54], [-1.43, .7], [-.6, .66], [.2, .7], [1.3, .86], [2.0, .88], [2.3, .8]], hood: [[-2.3, .33], [-2.1, .45], [-1.4, .66], [-.8, .72], [.4, .86], [1.3, .9], [2.0, .9], [2.3, .8]], g0: -1.2, g1: 1.5, gr: .62, gs: .78, top: 1.12, wb: .8, wt: .46 },
   sport: { L: 2.28, w: .98, zw: 1.36, rw: .36, belt: [[-2.28, .42], [-1.9, .6], [-1.2, .74], [-.2, .74], [1.3, .88], [2.28, .84]], hood: [[-2.28, .4], [-2.1, .54], [-1.3, .72], [-.7, .8], [1.1, .92], [2.0, .96], [2.28, .86]], g0: -.95, g1: 1.7, gr: .42, gs: .62, top: 1.18, wb: .8, wt: .52 },
 };
 function carGeo(t, taxi) {
@@ -25,7 +26,7 @@ function carGeo(t, taxi) {
   // bánh xe
   const tire = crease(new THREE.LatheGeometry([[.62, -.5], [.9, -.5], [.98, -.36], [1, -.1], [1, .1], [.98, .36], [.9, .5], [.62, .5]].map(a => new THREE.Vector2(...a)), lo(22, 12)).rotateZ(PI / 2)), dish = crease(new THREE.LatheGeometry([[.001, .1], [.55, .1], [.6, .42], [.7, .5], [.72, .46], [.72, -.3]].map(a => new THREE.Vector2(...a)), 22).rotateZ(-PI / 2)), DK = [.03, .03, .033], CR = [.7, .7, .72], BK = [.012, .012, .014];
   for (const s of [-1, 1]) {
-    for (const z of [-zw, zw]) { const x = s * (w - .13); trim.add(tire, DK, [x, cy, z], [0, 0, 0], [.23, rw, rw]); trim.add(dish, [.07, .07, .075], [x, cy, z], [0, s > 0 ? 0 : PI, 0], [.23, rw, rw]); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; for (const o of [-.16, .16]) trim.add(new THREE.BoxGeometry(.03, rw * .56, .035), CR, [x + s * .085, cy + cos(a + o * .6) * rw * .36, z + sin(a + o * .6) * rw * .36], [a + o * .9, 0, 0]); } trim.cyl(CR, [x + s * .09, cy, z], .05, .05, [0, 0, PI / 2], 10); trim.add(new THREE.CylinderGeometry(ar, ar, .3, 20, 1, true).rotateZ(PI / 2), BK, [x - s * .1, cy, z], [0, 0, 0], [1, .98, .98]); }
+    for (const z of [-zw, zw]) { const x = s * (w - .13); if (t.nw) { trim.add(new THREE.CylinderGeometry(ar, ar, .3, 20, 1, true).rotateZ(PI / 2), BK, [x - s * .1, cy, z], [0, 0, 0], [1, .98, .98]); continue; } trim.add(tire, DK, [x, cy, z], [0, 0, 0], [.23, rw, rw]); trim.add(dish, [.07, .07, .075], [x, cy, z], [0, s > 0 ? 0 : PI, 0], [.23, rw, rw]); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; for (const o of [-.16, .16]) trim.add(new THREE.BoxGeometry(.03, rw * .56, .035), CR, [x + s * .085, cy + cos(a + o * .6) * rw * .36, z + sin(a + o * .6) * rw * .36], [a + o * .9, 0, 0]); } trim.cyl(CR, [x + s * .09, cy, z], .05, .05, [0, 0, PI / 2], 10); trim.add(new THREE.CylinderGeometry(ar, ar, .3, 20, 1, true).rotateZ(PI / 2), BK, [x - s * .1, cy, z], [0, 0, 0], [1, .98, .98]); }
     // gương, tay nắm, nẹp sườn, đèn
     const mz = g0 + gr + .12, my = tab(hood, mz) + .1; trim.box([.05, .05, .055], [s * (w + .06), my, mz], [.2, .12, .13], [0, s * .2, 0], .2); for (const z of [-.02, .92]) trim.box(CR, [s * (wid(z) * .985), tab(belt, z) - .12, z + .1], [.03, .025, .17]); trim.box(BK, [s * w * .985, .25, 0], [.05, .1, zw * 2 - ar * 2 - .05]);
     const fz = -L + .0, fy = min(tab(belt, -L), tab(hood, -L)) - .1; trim.box(BK, [s * w * .62, fy, fz - .05], [.42, .13, .14], [0, -s * .32, 0], .15); for (const k of [0, 1]) lit.box([9, 8.6, 8], [s * w * (.53 + k * .2), fy, fz - .12 + k * .05], [.12, .065, .05], [0, -s * .32, 0], .3); lit.box([5, 4.8, 4.4], [s * w * .66, fy - .065, fz - .1], [.36, .014, .06], [0, -s * .32, 0]);
@@ -35,6 +36,7 @@ function carGeo(t, taxi) {
   if (taxi) { trim.box(BK, [0, top + .07, .2], [.5, .04, .2]); lit.box([4, 2.6, .5], [0, top + .16, .2], [.46, .15, .16], [0, 0, 0], .2); } if (t === TYPES.sport) { trim.box(BK, [0, 1.1, 2.12], [1.6, .03, .24], [-.12, 0, 0]); for (const s of [-1, 1]) trim.box(BK, [s * .55, 1.0, 2.1], [.03, .2, .12]); } if (t === TYPES.suv) for (const s of [-1, 1]) trim.box(CR, [s * .62, 1.84, .5], [.03, .03, 1.9]);
   return [mergeGeometries(paint), mergeGeometries(glass), trim.build(), lit.build()];
 }
+export const hyperGeo = () => carGeo(TYPES.hyper);
 export function carSet() { return [carGeo(TYPES.sedan), carGeo(TYPES.suv), carGeo(TYPES.sport), carGeo(TYPES.sedan, true)]; }
 // ---------- Drone ----------
 export function droneModel() {

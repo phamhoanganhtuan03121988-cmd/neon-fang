@@ -1,6 +1,6 @@
 // Trùm phố "Tê giác thép", trùm trời "Cú đêm thép", tên lửa, vệt vuốt, sóng gầm, tia laser
 import * as THREE from 'three';
-import { grid, Kit, detail, plate, spike } from './geo.js';
+import { grid, Kit, detail, plate, spike, hull, sabre, feather, loft, tube, crease } from './geo.js';
 import { lerp, lo } from './core.js';
 const { sin, cos, PI, abs, max, sqrt } = Math, D = [.05, .052, .06], M = [.24, .25, .28], O = [.5, .075, .03], B = [.015, .015, .018];
 export const armor = () => detail(new THREE.MeshStandardMaterial({ metalness: .8, roughness: .36, vertexColors: true, envMapIntensity: 1.9 }), { sc: .6, amt: .5 });
@@ -9,38 +9,58 @@ export const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true });
 export const coreMesh = r => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(9, 3, .5) }, t: { value: 0 } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;uniform vec3 c;uniform float t;void main(){float r=length(p.xy)/${r.toFixed(2)},a=atan(p.y,p.x);float f=.5+.5*sin(a*9.+r*14.-t*7.);gl_FragColor=vec4(c*(.25+f*.6+smoothstep(.5,.0,r)*1.3),1.);}` }));
 // Hai cánh giáp che lõi, trượt sang hai bên khi vỡ
 function shutters(g, mat, w, h, y, z) { return [-1, 1].map(s => { const k = new Kit(); k.box(M, [s * w * .25, 0, 0], [w * .5, h, .34], [0, 0, 0], .08); for (let i = 0; i < 4; i++) k.box(i % 2 ? D : O, [s * w * .25, h * (.36 - i * .24), .2], [w * .42, h * .16, .16], [.3, 0, 0], .04); k.add(spike(), M, [s * w * .4, 0, .3], [PI / 2, 0, 0], [.5, 1.1, .5]); const m = new THREE.Mesh(k.build(), mat); m.position.set(0, y, z); g.add(m); m.s = s; return m; }); }
+// Cửa lõi kiểu màn trập: mỗi bên bốn cánh đao xếp quanh lõi, mở thì xòe sang hai bên
+function iris(g, mat, r, y, z, P) { return [-1, 1].map(s => { const k = new Kit(); for (let i = 0; i < 4; i++) { const t = (-67.5 + i * 45) * PI / 180, c = cos(t), n = sin(t); k.add(plate(), i % 2 ? P.M : P.A, [s * c * r * .56, n * r * .56, .1 + (i % 2) * .1], [-.12, 0, s * (t - PI / 2)], [r * .95, r * 1.12, .55]); k.add(spike(), P.M, [s * c * r * .98, n * r * .98, .22], [.5, 0, s * (t - PI / 2)], [r * .16, r * .5, r * .16]); } const m = new THREE.Mesh(k.build(), mat); m.position.set(0, y, z); g.add(m); m.s = s; return m; }); }
+// ---------- Tê giác thép: chiến xa bọc giáp lưng gù, mông vạm vỡ, sừng kép ----------
 export function rigModel() {
-  const g = new THREE.Group(), a = new Kit(), l = new Kit(), mat = armor(), neon = glow();
-  a.box(D, [0, 1.75, 0], [4.7, 1.5, 12.4], [0, 0, 0], .25); a.box(M, [0, 3.15, .6], [5.5, 1.7, 10.4], [0, 0, 0], .4); a.box(D, [0, 4.35, .3], [4.3, 1.1, 7.6], [0, 0, 0], .35); a.box(M, [0, 4.0, -5.1], [4.4, 1.5, 2.4], [-.3, 0, 0], .3);
+  const g = new THREE.Group(), a = new Kit(), l = new Kit(), mat = armor(), neon = glow(), D = [.055, .058, .068], M = [.3, .31, .35], A = [.36, .045, .026], T = [.7, .66, .56], E = [10, 1.7, .35]; mat.envMapIntensity = 2.2;
+  a.add(loft([[-7.2, 3.3, .7, .6, .7], [-6.3, 3.5, 1.5, 1.2, 1.2], [-4.6, 3.6, 2.0, 1.7, 1.7], [-2.4, 3.4, 2.3, 2.1, 1.7], [.4, 3.3, 2.45, 2.5, 1.7], [3, 3.2, 2.5, 2.2, 1.7], [5, 3.1, 2.25, 1.7, 1.5], [6, 3.05, 1.7, 1.3, 1.3]], 30, 22, .78), D);
+  // giáp lưng xếp lớp, gai dọc sống
+  for (let i = 0; i < 6; i++) { const z = 4.6 - i * 1.75, h = 5.1 + sin((i + .6) / 6 * PI) * 1.05; a.add(hull(), i % 2 ? M : A, [0, h - .15, z], [-PI / 2 + .2, 0, 0], [3 - i * .12, 2.3, 1.1]); a.add(sabre(), M, [0, h + .75, z - .2], [.55, 0, 0], [.32, 1.7 - Math.abs(i - 2) * .16, .75]); l.box(E, [0, h + .3, z + .95], [.8, .07, .08]); for (const s of [-1, 1]) { a.add(plate(), i % 2 ? A : M, [s * 2.05, h - 1.0, z], [-.5, s * 1.0, 0], [2.1, 2.5, 1]); a.add(spike(), M, [s * 2.35, h - .1, z], [-.4, 0, -s * .85], [.36, 1.3, .4]); } }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 5; i++) { a.add(plate(), i % 2 ? M : O, [s * 2.95, 3.0, 4.7 - i * 2.25], [0, s * PI / 2, 0], [2.3, 2.5, .8]); a.add(spike(), M, [s * 3.15, 3.55, 4.7 - i * 2.25], [0, 0, -s * 1.9], [.5, 1.3, .5]); }
-    for (let i = 0; i < 4; i++) a.box(B, [s * 2.28, 4.55, 2.8 - i * 1.5], [.12, .4, 1.1], [0, 0, s * .1], .04); a.cyl(M, [s * 1.75, 5.4, 3.7], .24, 2.1, [.35, 0, 0], 14, .3); a.cyl(B, [s * 1.75, 6.2, 4.02], .2, .5, [.35, 0, 0], 14);
-    a.box(D, [s * 2.3, 2.35, 6.15], [1.5, 2.3, .6], [0, 0, 0], .15); a.box(M, [s * 2.4, 1.2, 6.35], [1.2, .55, .5], [0, 0, 0], .1); for (let i = 0; i < 3; i++) l.box([9, .35, .15], [s * 2.45, 2.0 + i * .52, 6.48], [1.0, .16, .05]); l.box([7, 2.6, .5], [s * 3.02, 1.62, 0], [.05, .08, 10.5]); l.box([8, 7.4, 6.6], [s * 1.6, 2.6, -6.3], [.8, .22, .1]);
-    a.add(spike(), M, [s * 1.7, 2.0, -7.2], [-PI / 2 - .1, 0, 0], [.9, 3.2, .9]);
+    // hông, vai cuộn cơ
+    for (const [z, k] of [[3.9, 1.12], [-4.1, 1]]) { a.add(loft([[-1.9 * k, 0, .3, .3, .3], [-1.1 * k, .15, .85, 1.05, .9], [.2, .2, 1.05, 1.35, 1], [1.2 * k, .05, .75, .95, .8], [1.8 * k, -.1, .25, .3, .3]], 14, 14), D, [s * 2.45, 2.55, z]); a.add(plate(), A, [s * 3.15, 3.15, z + .15], [-.1, s * 1.35, 0], [2.7 * k, 2.3, 1.3]); a.add(plate(), M, [s * 3.3, 2.35, z + .15], [.1, s * 1.45, 0], [2.0 * k, 1.5, 1]); for (const q of [-1, 0, 1]) a.add(spike(), M, [s * 3.55, 3.7 - Math.abs(q) * .3, z + q * .85], [q * .5, 0, -s * 1.15], [.38, 1.25, .38]); }
+    a.add(plate(), M, [s * 2.7, 2.5, 0], [0, s * PI / 2, 0], [2.6, 2.4, .9]); l.box(E, [s * 2.98, 1.85, 0], [.06, .09, 3.6]);
+    // ống xả đôi hai bên
+    for (const [x, y, h] of [[1.95, 5.3, 2.5], [2.45, 4.9, 2.0]]) { a.add(tube([[s * x, y - 1.2, 3.6], [s * (x + .1), y, 3.9], [s * (x + .28), y + h * .5, 4.5]], () => .24, 10, 10), M); a.cyl(B, [s * (x + .3), y + h * .54, 4.56], .3, .3, [.8, 0, 0], 14); l.add(new THREE.CircleGeometry(.19, 12), [8, 2.2, .4], [s * (x + .32), y + h * .54 + .13, 4.7], [-.75, 0, 0]); }
+    // đuôi xe: mắt đèn xếch, răng cản
+    a.add(plate(), D, [s * 2.0, 3.3, 5.65], [-.15, s * .55, s * .3], [1.3, 2.7, .7]); a.add(plate(), A, [s * 2.35, 4.35, 5.35], [-.5, s * .6, s * .5], [1.2, 1.8, .7]); l.box(E, [s * 2.05, 3.98, 6.08], [1.0, .2, .1], [0, s * .5, s * .42], .3); l.box(E, [s * 2.2, 2.5, 6.05], [.12, .9, .1], [0, s * .5, -s * .25], .3); for (let i = 0; i < 3; i++) a.add(sabre(), M, [s * (.65 + i * .75), 1.25 + i * .12, 6.2 - i * .12], [2.5, 0, s * .2 * i], [.34, 1.3, .45]);
+    // đầu: sừng cằm, tai, mắt
+    a.add(sabre(), T, [s * .95, 2.75, -7.1], [-1.25, 0, -s * .3], [.55, 2.6, .7]); a.add(spike(), D, [s * 1.35, 4.9, -5.3], [-.35, 0, -s * .5], [.5, 1.5, .4]); l.box(E, [s * 1.25, 4.05, -6.2], [.5, .16, .3], [0, 0, s * .35]);
   }
-  a.add(spike(), [.72, .7, .64], [0, 4.4, -6.9], [-1.05, 0, 0], [1.6, 4.4, 1.6]); a.add(spike(), [.72, .7, .64], [0, 4.9, -5.2], [-.8, 0, 0], [1.1, 2.4, 1.1]);
-  a.add(new THREE.TorusGeometry(1.42, .26, 10, 32), M, [0, 3.05, 6.0]); a.cyl(B, [0, 3.05, 5.7], 1.4, .6, [PI / 2, 0, 0], 28); for (let i = 0; i < 10; i++) { const t = i / 10 * PI * 2; a.cyl(D, [cos(t) * 1.44, 3.05 + sin(t) * 1.44, 6.24], .1, .16, [PI / 2, 0, 0], 6); }
-  a.cyl(D, [0, 5.05, -.4], 1.55, .5, [0, 0, 0], 24, 1.35);
-  g.add(new THREE.Mesh(a.build(), mat), new THREE.Mesh(l.build(), neon));
-  const wh = new Kit(); for (const s of [-1, 1]) { wh.cyl(B, [s * 2.6, 0, 0], 1.12, 1.05, [0, 0, PI / 2], 22); wh.cyl(M, [s * 3.12, 0, 0], .62, .16, [0, 0, PI / 2], 14); for (let i = 0; i < 14; i++) { const t = i / 14 * PI * 2; wh.box(D, [s * 2.6, cos(t) * 1.12, sin(t) * 1.12], [1.1, .12, .2], [t, 0, 0]); } for (let i = 0; i < 5; i++) { const t = i / 5 * PI * 2; wh.box(O, [s * 3.2, cos(t) * .36, sin(t) * .36], [.1, .42, .14], [t, 0, 0]); } }
-  const wg = wh.build(), wheels = [4.2, .2, -4.1].map(z => { const m = new THREE.Mesh(wg, mat); m.position.set(0, 1.12, z); g.add(m); return m; });
-  const tk = new Kit(); tk.box(M, [0, .55, 0], [2.4, 1.0, 2.6], [0, 0, 0], .35); tk.add(plate(), O, [0, 1.1, 0], [-PI / 2, 0, 0], [2, 2.2, .5]); for (const s of [-1, 1]) { tk.cyl(D, [s * .55, .6, 2.3], .2, 2.4, [PI / 2, 0, 0], 14); tk.cyl(M, [s * .55, .6, 3.4], .28, .5, [PI / 2, 0, 0], 14); }
-  const gun = new THREE.Mesh(tk.build(), mat); gun.position.set(0, 5.2, -.4); g.add(gun); const core = coreMesh(1.15); core.position.set(0, 3.05, 5.75); g.add(core);
-  return { g, gun, wheels, core, neon, doors: shutters(g, mat, 3.1, 2.9, 3.05, 6.45), slide: 1.9 };
+  a.add(sabre(), T, [0, 5.15, -7.3], [-.75, 0, 0], [1.05, 4.6, 1.7]); a.add(sabre(), T, [0, 5.35, -5.7], [-.5, 0, 0], [.75, 2.4, 1.1]); a.add(hull(), A, [0, 4.7, -5.6], [-1.05, 0, 0], [2.6, 2.6, .9]);
+  // vành lõi
+  a.add(new THREE.TorusGeometry(1.62, .3, 10, 36), M, [0, 3.05, 6.0]); a.add(new THREE.TorusGeometry(2.0, .16, 8, 36), D, [0, 3.05, 5.8]); a.cyl(B, [0, 3.05, 5.7], 1.5, .6, [PI / 2, 0, 0], 28); for (let i = 0; i < 12; i++) { const t = i / 12 * PI * 2; a.add(spike(), i % 2 ? M : A, [cos(t) * 2.0, 3.05 + sin(t) * 2.0, 6.05], [.75, 0, t - PI / 2], [.34, .95, .3]); } l.add(new THREE.TorusGeometry(1.86, .045, 5, 40), E, [0, 3.05, 6.08]);
+  a.cyl(M, [0, 6.05, -.4], 1.35, .5, [0, 0, 0], 24, 1.1); g.add(new THREE.Mesh(a.build(), mat), new THREE.Mesh(l.build(), neon));
+  const wh = new Kit(); for (const s of [-1, 1]) { wh.add(new THREE.TorusGeometry(.82, .34, 8, 24).rotateY(PI / 2), B, [s * 2.65, 0, 0], [0, 0, 0], [1.7, 1, 1]); wh.cyl(M, [s * 3.05, 0, 0], .66, .22, [0, 0, PI / 2], 14, .5); for (let i = 0; i < 14; i++) { const t = i / 14 * PI * 2; wh.box(D, [s * 2.65, cos(t) * 1.13, sin(t) * 1.13], [1.05, .14, .24], [t, 0, 0]); } for (let i = 0; i < 5; i++) { const t = i / 5 * PI * 2; wh.add(sabre(), A, [s * 3.24, cos(t) * .4, sin(t) * .4], [t, 0, 0], [.16, .7, .22]); } }
+  const wg = wh.build(), wheels = [3.9, .1, -4.1].map(z => { const m = new THREE.Mesh(wg, mat); m.position.set(0, 1.14, z); g.add(m); return m; });
+  const tk = new Kit(); tk.add(loft([[-1.5, .5, .5, .3, .3], [-.8, .6, 1.15, .75, .5], [.6, .55, 1.1, .6, .5], [1.4, .5, .5, .3, .3]], 12, 14, .65), D); tk.add(hull(), A, [0, 1.15, -.1], [-PI / 2 + .1, 0, 0], [1.9, 2.3, .8]); for (const s of [-1, 1]) { tk.cyl(D, [s * .55, .6, 2.1], .2, 2.6, [PI / 2, 0, 0], 14); tk.cyl(M, [s * .55, .6, 1.5], .29, .7, [PI / 2, 0, 0], 14); tk.cyl(M, [s * .55, .6, 3.4], .3, .55, [PI / 2, 0, 0], 14); tk.add(spike(), M, [s * .95, 1.2, -.7], [-.9, 0, -s * .4], [.28, 1.3, .28]); }
+  const gun = new THREE.Mesh(tk.build(), mat); gun.position.set(0, 6.15, -.4); g.add(gun); const core = coreMesh(1.25); core.position.set(0, 3.05, 5.75); g.add(core);
+  return { g, gun, wheels, core, neon, doors: iris(g, mat, 1.62, 3.05, 6.25, { M, A }), slide: 2 };
 }
+// ---------- Cú đêm thép: sải cánh nhiều lớp lông thép, đuôi xòe quạt ----------
 export function shipModel() {
-  const g = new THREE.Group(), a = new Kit(), l = new Kit(), mat = armor(), neon = glow(), D = [.13, .135, .16], M = [.4, .41, .46], O = [.72, .1, .04]; mat.envMapIntensity = 3; mat.emissive.set(0x140d12);
-  a.add(grid(lo(30, 18), lo(28, 18), (u, v) => { const z = lerp(8.6, -15, u), t = v * PI * 2, k = sqrt(max(0, 1 - (u * 2 - 1) ** 6)) * (1 - .55 * u * u), c = cos(t), s = sin(t); return [c * 4.4 * k * (1 + .12 * abs(c)), s * (s > 0 ? 2.7 : 3.1) * k, z]; }, { ang: .6 }), D);
-  a.box(M, [0, 2.7, 2.2], [3.6, 1.5, 6.4], [.05, 0, 0], .5); a.box(D, [0, 3.8, 2.8], [2.2, 1.2, 3], [0, 0, 0], .4); for (let i = 0; i < 4; i++) a.box(M, [0, 4.7 + i * .5, 3 + i * .1], [.16, .5, .16]); l.box([1, 4, 7], [0, 3.9, 1.25], [1.7, .28, .1]);
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { a.add(plate(), i % 2 ? M : O, [s * (3.9 - i * .25), 1.2, 5 - i * 2.8], [-.6, s * 1.15, 0], [2.4, 3.2, .8]); a.box(D, [s * (4.35 - i * .24), -.7, 5 - i * 2.8], [.5, .7, 1.5], [0, 0, 0], .1); l.box([8, 1.2, .3], [s * (4.65 - i * .24), -.7, 5 - i * 2.8], [.06, .16, 1.0]); }
+  const g = new THREE.Group(), a = new Kit(), l = new Kit(), mat = armor(), neon = glow(), D = [.1, .115, .15], M = [.44, .47, .54], A = [.07, .13, .27], K = [.6, .4, .16], E = [1.4, 5, 9]; mat.envMapIntensity = 3; mat.emissive.set(0x0b0f18);
+  a.add(loft([[8.4, .3, 1.9, 1.7, 1.7], [6.8, .3, 2.8, 2.5, 2.6], [3.4, .2, 3.7, 3.0, 3.2], [-1, .3, 3.9, 2.9, 3.0], [-5, .7, 3.0, 2.3, 2.3], [-7.6, 1.3, 2.7, 2.2, 1.9], [-10, 1.5, 2.2, 1.8, 1.7], [-11.6, 1.2, .8, .7, .8]], 30, 24, .9), D);
+  // lông giáp xếp vảy trên lưng và hai sườn
+  for (let k = 0; k < 6; k++) for (let i = -3; i <= 3; i++) { const t = i * .42 + (k % 2) * .21, z = 6 - k * 2.3, r = 3.55 - Math.abs(k - 1.5) * .16; a.add(plate(), (i + k) % 3 ? (k % 2 ? A : M) : K, [sin(t) * r * 1.06, .35 + cos(t) * r * .84, z], [-PI / 2 + .24, 0, -t], [1.75, 2.9, .85]); }
+  for (let i = 0; i < 5; i++) { a.add(sabre(), i % 2 ? M : K, [0, 4 - Math.abs(i - 1.5) * .22, 4.6 - i * 2.2], [.8, 0, 0], [.34, 2.3, .95]); }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) { const k = i / 5; a.add(plate(), i % 2 ? D : M, [s * (5.2 + i * 1.9), .3 + k * 1.6, 1.2 + k * 4.2], [-PI / 2 + .12, 0, s * (-1.05 + k * .22)], [3.2 - k * .9, 7.4 - k * 2.6, 1.1]); }
-    a.cyl(M, [s * 7.2, -.4, 3.6], 1.5, 6.4, [PI / 2, 0, 0], 24, 1.15); a.add(new THREE.TorusGeometry(1.5, .24, 8, 28), D, [s * 7.2, -.4, 6.8]); a.cyl(B, [s * 7.2, -.4, 6.7], 1.4, .3, [PI / 2, 0, 0], 24); l.add(new THREE.CircleGeometry(1.16, 24), [1.2, 4.6, 8], [s * 7.2, -.4, 6.9]); l.add(new THREE.TorusGeometry(1.62, .05, 6, 30), [8, 1.8, .4], [s * 7.2, -.4, 6.6]);
-    a.add(spike(), M, [s * 14.6, 2.1, 5.8], [PI / 2, 0, s * -.3], [1, 4.4, 1]); l.add(new THREE.SphereGeometry(.24, 10, 8), s > 0 ? [.6, 9, 1.5] : [10, .5, .3], [s * 14.7, 2.2, 7.4]); a.add(spike(), O, [s * 1.7, 3.9, 6], [.7, 0, -s * .5], [.9, 3.6, .8]);
+    // cánh: xương cánh, ba lớp lông
+    a.add(tube([[s * 3, 1, 0], [s * 7.5, 2.4, -2.2], [s * 13, 3.3, -.8], [s * 17.5, 3.4, 2.4]], u => .75 - .55 * u, 22, 10), D); for (let i = 0; i < 7; i++) { const u = i / 6; a.add(plate(), i % 2 ? M : A, [s * (4 + u * 12.4), 1.75 + sin(u * 2.2) * 1.75, -1 - sin(u * PI) * 1.5 + u * 2.4], [-PI / 2 + .3, 0, -s * (1.25 - u * .15)], [2.3 - u * .9, 3.2, 1.1]); }
+    for (let i = 0; i < 11; i++) { const u = i / 10, x = 3.8 + u * 13.4, y = 1.2 + sin(u * 2.2) * 1.8, z = .4 - sin(u * PI) * 1.4 + u * 2.2, L = 7.2 - Math.abs(u - .55) * 3.4; a.add(feather(), i % 2 ? A : D, [s * (x + u * L * .36), y - .35, z + L * .42], [PI / 2 - .06, 0, -s * (.1 + u * .85)], [1.75, L, 1.1]); if (i < 10) a.add(feather(), i % 3 ? M : K, [s * (x + .4 + u * 1.2), y + .06, z + 1.7], [PI / 2 - .1, 0, -s * (.1 + u * .7)], [1.5, 3.7, 1]); }
+    for (let i = 0; i < 4; i++) l.box(E, [s * (6 + i * 3), 1.95 + sin((i + 1) / 4 * 2.2) * 1.4, .35 - sin((i + 1) / 4 * PI) * 1.4 + i * .5], [1.8, .09, .12], [0, s * -.1, s * .12]);
+    // động cơ treo dưới cánh
+    a.add(loft([[-3.2, 0, .5, .5, .5], [-2, 0, 1.25, 1.25, 1.25], [.6, 0, 1.45, 1.45, 1.45], [2.8, 0, 1.15, 1.15, 1.15]], 14, 20, 1), D, [s * 7.2, -.6, 3.6]); for (let i = 0; i < 8; i++) { const t = i / 8 * PI * 2; a.add(sabre(), M, [s * 7.2 + cos(t) * 1.22, -.6 + sin(t) * 1.22, 6.5], [PI / 2, t + PI / 2, 0], [.5, 1.5, .4]); } a.add(new THREE.TorusGeometry(1.24, .2, 8, 28), M, [s * 7.2, -.6, 6.3]); l.add(new THREE.CircleGeometry(1.08, 24), [1.2, 4.6, 8], [s * 7.2, -.6, 6.45]); l.add(new THREE.TorusGeometry(1.5, .05, 5, 30), E, [s * 7.2, -.6, 4.2]);
+    // đầu cú: tai lông, mắt, móng vuốt
+    a.add(sabre(), M, [s * 1.7, 4.1, -8.6], [.5, 0, -s * .45], [.7, 3.4, .8]); l.add(new THREE.SphereGeometry(.55, 14, 10), [11, 6, .8], [s * 1.35, 1.9, -11.1]); for (let i = 0; i < 3; i++) a.add(sabre(), K, [s * (2 + i * .7), -3.6, 1.4 + i * .3], [2.7, 0, s * .15], [.36, 2.4, .6]); a.cyl(D, [s * 2.6, -2.7, 1.2], .5, 1.6, [.4, 0, 0], 12, .7);
   }
-  a.add(new THREE.TorusGeometry(2.15, .34, 10, 36), M, [0, .3, 8.1]); a.cyl(B, [0, .3, 7.7], 2.1, .8, [PI / 2, 0, 0], 30); a.box(M, [0, -3.1, 5.6], [2.2, 1.3, 3.6], [0, 0, 0], .4); a.cyl(D, [0, -3.2, 7.9], .62, 2.4, [PI / 2, 0, 0], 20); a.add(new THREE.TorusGeometry(.66, .16, 8, 22), O, [0, -3.2, 9.1]);
-  g.add(new THREE.Mesh(a.build(), mat), new THREE.Mesh(l.build(), neon)); const core = coreMesh(1.75); core.position.set(0, .3, 7.6); g.add(core);
-  return { g, core, neon, doors: shutters(g, mat, 4.6, 4.4, .3, 8.65), slide: 2.7, muzzle: new THREE.Vector3(0, -3.2, 9.4) };
+  // đuôi xòe
+  for (let i = -4; i <= 4; i++) { a.add(feather(), i % 2 ? M : A, [i * 1.05, 2.5 - Math.abs(i) * .28, 9.4 - Math.abs(i) * .5], [PI / 2 - .42, 0, -i * .17], [1.7, 6, 1.1]); } a.add(sabre(), K, [0, .7, -12], [-2, 0, 0], [.8, 2, .9]);
+  a.add(new THREE.TorusGeometry(2.3, .36, 10, 40), M, [0, .3, 8.1]); a.cyl(B, [0, .3, 7.7], 2.15, .8, [PI / 2, 0, 0], 30); for (let i = 0; i < 14; i++) { const t = i / 14 * PI * 2; a.add(spike(), i % 2 ? M : K, [cos(t) * 2.7, .3 + sin(t) * 2.7, 8.1], [.8, 0, t - PI / 2], [.42, 1.3, .4]); } l.add(new THREE.TorusGeometry(2.62, .06, 5, 44), [9, 1.6, .35], [0, .3, 8.3]);
+  a.add(loft([[4, -3.2, .5, .5, .4], [5.4, -3.2, 1.1, .8, .7], [7.4, -3.2, .8, .7, .7]], 10, 14), A); a.cyl(D, [0, -3.2, 7.9], .62, 2.4, [PI / 2, 0, 0], 20); a.add(new THREE.TorusGeometry(.7, .18, 8, 22), M, [0, -3.2, 9.1]); l.add(new THREE.CircleGeometry(.5, 18), [9, 1.6, .4], [0, -3.2, 9.12]);
+  g.add(new THREE.Mesh(a.build(), mat), new THREE.Mesh(l.build(), neon)); const core = coreMesh(1.85); core.position.set(0, .3, 7.6); g.add(core);
+  return { g, core, neon, doors: iris(g, mat, 2.3, .3, 8.4, { M, A }), slide: 2.9, muzzle: new THREE.Vector3(0, -3.2, 9.4) };
 }
 export function rocketModel() {
   const a = new Kit(), l = new Kit(); a.cyl(M, [0, 0, 0], .3, 1.9, [PI / 2, 0, 0], 14); a.cyl(O, [0, 0, 1.35], .29, .8, [PI / 2, 0, 0], 14, .03); for (let i = 0; i < 4; i++) { const t = i * PI / 2 + .78; a.box(D, [cos(t) * .42, sin(t) * .42, -.7], [.5, .06, .6], [0, 0, t]); } l.add(new THREE.SphereGeometry(.26, 10, 8), [12, 4, .8], [0, 0, -1.05]); l.add(new THREE.TorusGeometry(.32, .035, 6, 18), [10, .8, .3], [0, 0, .7]);

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carSet } from './props.js';
 import { detail, grid, Kit, crease } from './geo.js';
 import { U, NOISE, FOG, Batch, rng, R, LITE, lo } from './core.js';
-const isLand = s => s === 'canyon' || s === 'storm' || s === 'fort';
+const isLand = s => ['port', 'desert', 'canyon', 'cave', 'storm', 'snow', 'fort', 'hall'].includes(s);
 export const Z = { cityEnd: -3000, skyEnd: -5900, seaStart: -5750 };
 const ROW = 12, FRONT = 19;
 // ---------- Bảng hiệu (atlas vẽ bằng canvas) ----------

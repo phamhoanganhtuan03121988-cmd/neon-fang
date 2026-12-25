@@ -1,18 +1,19 @@
-// Ba vùng đất mới: Hẻm núi lửa, Bão sấm, Pháo đài. Mỗi vùng dùng tọa độ riêng, bắt đầu từ z = 0
+// Hẻm núi lửa, Bão sấm, Pháo đài (bốn vùng còn lại ở lands2.js). Mỗi vùng dùng tọa độ riêng, bắt đầu từ z = 0
 import * as THREE from 'three';
 import { grid, detail, Kit } from './geo.js';
 import { U, NOISE, FOG, Batch, rng, R, clamp, lo } from './core.js';
-export const LAND = { canyon: -2700, storm: -2700, fort: -2600 };
+import * as L2 from './lands2.js';
+export const LAND = { canyon: -2700, storm: -2700, fort: -2600, port: -2700, desert: -2700, cave: -2700, snow: -2300, hall: -1 };
 export const isLand = s => s in LAND;
 const VS = 'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
 // Bóng dưới xe và đèn pha, giống đường phố
 const CAR = `vec2 q=wp.xz-uPl.xz;float fw=-q.y;float cone=smoothstep(2.,9.,fw)*exp(-fw*.03)*(exp(-pow((q.x-1.)/(1.+fw*.13),2.))+exp(-pow((q.x+1.)/(1.+fw*.13),2.)));c+=(c*7.+.01)*cone*vec3(1.,.9,.75)*uHead;float sh=exp(-pow(q.x/1.9,2.)*1.2-pow(q.y/4.4,2.)*1.4)*exp(-max(0.,uPl.y)*.35);c*=1.-.8*sh;`;
-const ground = (w, body) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 4400).rotateX(-Math.PI / 2).translate(0, 0, -1900), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: `varying vec3 wp;uniform vec3 uPl;uniform float uHead,uShift;${FOG}${NOISE}\nvoid main(){vec2 p=wp.xz+vec2(0.,uShift);float ax=abs(p.x),dist=length(uCam-wp);vec3 c;${body}${CAR}gl_FragColor=vec4(fogIt(c,wp),1.);}` })); m.frustumCulled = false; return m; };
+export const ground = (w, body) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 4400).rotateX(-Math.PI / 2).translate(0, 0, -1900), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: `varying vec3 wp;uniform vec3 uPl;uniform float uHead,uShift;${FOG}${NOISE}\nvoid main(){vec2 p=wp.xz+vec2(0.,uShift);float ax=abs(p.x),dist=length(uCam-wp);vec3 c;${body}${CAR}gl_FragColor=vec4(fogIt(c,wp),1.);}` })); m.frustumCulled = false; return m; };
 const W2 = Math.PI * 2 / 240;
 export class Lands {
   constructor(scene, world) {
     this.world = world; this.g = {}; for (const k in LAND) { this.g[k] = new THREE.Group(); this.g[k].visible = false; scene.add(this.g[k]); }
-    this.canyon(this.g.canyon); this.storm(this.g.storm); this.fort(this.g.fort);
+    this.canyon(this.g.canyon); this.storm(this.g.storm); this.fort(this.g.fort); this.t = {}; for (const k of ['port', 'desert', 'cave', 'snow']) this.t[k] = L2[k](this.g[k]);
   }
   canyon(g) {
     g.add(ground(64, `float n=fbm(p*.35),f=vn(p*5.)*.6+vn(p*17.)*.4;c=mix(vec3(.05,.038,.036),vec3(.125,.082,.062),n)*(.6+.8*f);
@@ -62,6 +63,6 @@ export class Lands {
   update(cam, st, dt) {
     const z = cam.position.z; for (const k in this.g) this.g[k].visible = st === k; if (st === 'canyon') this.volc.position.set(-40, 120, z - 1250);
     if (st === 'fort') { this.core.position.set(0, -20, z - 900); for (const c of this.fc) c.visible = c.position.z - 240 < z + 20 && c.position.z > z - lo(760, 520); }
-    U.uFlash.value *= Math.exp(-dt * 6);
+    L2.move(this.t, st, cam); U.uFlash.value *= Math.exp(-dt * 6);
   }
 }
