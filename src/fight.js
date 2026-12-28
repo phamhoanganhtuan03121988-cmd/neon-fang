@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, clamp, lerp, damp, R } from './core.js';
 import { foes } from './foes.js';
+import { burnable, burnStep, unburn } from './burn.js';
 import { shop } from './shop.js';
 import { VH, MV } from './garage.js';
 import { wild } from './moves.js';
@@ -31,7 +32,7 @@ export function fight(X) {
   function bolt(o) { const a = V3(P.x, P.y + 2, P.z - 3), b = V3(o.x, o.y ?? 1, o.z), n = 16; for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n), j = Math.sin(i / n * 3.14) * 1.6; parts.add({ x: p.x + R(-j, j), y: p.y + R(-j, j), z: p.z, vz: -P.sp, life: .2, s0: .55, s1: .1, r: 2, g: 6, b: 12, k: 4 }); } parts.star(o, 4, [2, 6, 12], .18, -P.sp); }
   function zap() { if (!has('thunder')) return; const l = [...E.drones, ...E.mines, ...E.traffic.filter(c => !c.rb)].filter(o => P.z - o.z > -4 && vs(o) < 75).sort((a, b) => vs(a) - vs(b)).slice(0, 3); if (E.boss && E.boss.hp > 0 && l.length < 3) l.push(E.boss); if (!l.length) return; sfx('zap'); for (const o of l) { bolt(o); if (o === E.boss) F.hitBoss(5, o, 'melee', 1); else if (o.v !== undefined && !o.o) { F.smash(o); gain(150, 'Sét đánh'); } else if (o.hp) o.hp -= 3; else o.dead = true; } }
   F.melee = () => { heal(); zap(); };
-  const W = wild({ X, scene, G, P, E, mech, parts, F, sfx, gain, impact, deb, bolt, heal, V3, pop: X.pop, burst: () => { wv = { r: 0, max: 105, seen: new Set() }; } }); F.shift = W.shift; const told = {};
+  const W = wild({ X, scene, G, P, E, mech, parts, F, sfx, gain, impact, deb, bolt, heal, V3, pop: X.pop, burst: () => { wv = { r: 0, max: 105, seen: new Set() }; } }); F.shift = W.shift; F.W = W; const told = {};
   // ---------- Đòn cận chiến: mỗi xe một kiểu ----------
   // Quét mọi thứ trong vùng w x far trước mặt
   function reach({ w, far, dm = 7, br = 1, k = 1, name = 'Vồ nát', back = 5, tail = false }) {
@@ -73,7 +74,7 @@ export function fight(X) {
     if (b.hp <= 0) { b.die = 0; b.open = 0; X.C().bounty(b); sfx('bossdie'); for (const m of E.mines) m.dead = m.safe = true; E.shots = E.shots.filter(q => q.me); noBeam(); }
   };
   const open = (b, t) => { b.open = t; b.st = 'open'; b.s = 0; }, noBeam = () => { beam.visible = false; };
-  F.hide = () => { foe.hide(); rig.g.visible = ship.g.visible = wave.visible = slash.visible = false; noBeam(); W.clear(); wv = null; volley.length = falls.length = 0; hell = 0; };
+  F.hide = () => { unburn(); foe.hide(); rig.g.visible = ship.g.visible = wave.visible = slash.visible = false; noBeam(); W.clear(); wv = null; volley.length = falls.length = 0; hell = 0; };
   F.start = kind => {
     const T0 = { golem: ['Khổng lồ dung nham', 'Đánh trả đá nó ném cho vỡ ngực, rồi bắn vào lõi'], dragon: ['Rồng thép', 'Né luồng lửa, đón đầu lúc nó lao xuống'], crab: ['Cua thép', 'Nhìn càng mà né, đánh lúc nó mắc kẹt'], worm: ['Sâu cát', 'Tránh luồng bụi, đánh lúc nó vừa trồi lên'], ant: ['Kiến chúa', 'Chặn cú lao của nó, bắn lõi khi nó bò lên trần'] }[kind];
     if (T0) { const o = { golem: { name: T0[0], hp: 300, dist: 150, y: 10.4, sh: 4, r: 6 }, dragon: { name: T0[0], hp: 660, dist: 190, y: 40, r: 5, bx: 0 } }[kind] || foe.def(kind); E.boss = { x: 0, ...o, kind, max: o.hp, t: 0, s: 0, st: 'go', cd: 1.4, open: 0, z: P.z - o.dist }; X.C().scale(E.boss); foe.start(kind); sfx('boss'); sfx('roar'); return title(...T0); }
@@ -85,7 +86,7 @@ export function fight(X) {
   function warp(d) { P.z += d; U.uShift.value -= d; X.cam.position.z += d; for (const k of ['cores', 'drones', 'shots', 'mines', 'traffic', 'walls', 'lasers', 'rocks', 'bursts', 'haz']) for (const o of E[k]) { o.z += d; if (o.rb) { const t = o.rb.translation(); o.rb.setTranslation({ x: t.x, y: t.y, z: t.z + d }, false); } } for (const p of parts.l) p.z += d; deb.shift(d); dec.shift(d); W.shift(d); X.S().shift(d); if (E.boss) E.boss.z += d; X.post.cut = true; }
   const eshot = (x, y, z, sx = 0, v = 62) => { const T = Math.max(.25, (P.z - z) / (v + P.sp)); E.shots.push({ x, y, z, vx: (P.x + P.vx * T * .5 + sx - x) / T, vy: (P.y + (P.y > 5 ? 0 : 1.6) - y) / T, vz: v, t: 0 }); };
   F.missile = missile; F.bolt = bolt; F.eshot = eshot; F.warp = warp; F.noBeam = noBeam;
-  function dying(b, dt, r) { const o = Math.floor(b.die / .2); b.die += dt; if (Math.floor(b.die / .2) !== o) { explode({ x: b.x + R(-r, r), y: Math.max(1, b.y + R(-2, 4)), z: b.z - R(0, 8) }, 1.7, -P.sp); deb.chunk({ x: b.x, y: b.y + 1, z: b.z - 3 }, 14, -P.sp, [.25, .25, .28], 1.3); } b.dist = damp(b.dist, 30, 1, dt); if (b.kind === 'ship') { b.y -= b.die * 14 * dt; b.roll = (b.roll || 0) + dt * .5; } if (b.die > 3 && G.mode === 'play') { G.score += 3000; F.hide(); E.boss = null; X.ST().slain(b); return true; } }
+  function dying(b, dt, r) { const o = Math.floor(b.die / .2); b.die += dt; burnStep((b.die - .6) / 2.2, { x: b.x, y: b.y, z: b.z }, (b.r || 5) * 1.6, parts, dt, -P.sp * .3); if (Math.floor(b.die / .2) !== o && (b.die < 1.4 || Math.random() < .3)) { explode({ x: b.x + R(-r, r), y: Math.max(1, b.y + R(-2, 4)), z: b.z - R(0, 8) }, 1.7, -P.sp); deb.chunk({ x: b.x, y: b.y + 1, z: b.z - 3 }, 14, -P.sp, [.25, .25, .28], 1.3); } b.dist = damp(b.dist, 30, 1, dt); if (b.kind === 'ship') { b.y -= b.die * 14 * dt; b.roll = (b.roll || 0) + dt * .5; } if (b.die > 3 && G.mode === 'play') { G.score += 3000; F.hide(); E.boss = null; X.ST().slain(b); return true; } }
   const doors = (m, b, dt) => { b.dk = damp(b.dk || 0, b.open > 0 || b.die !== undefined ? 1 : 0, 9, dt); for (const d of m.doors) { d.position.x = d.s * b.dk * m.slide; d.rotation.y = d.s * b.dk * .5; } const u = m.core.material.uniforms; u.t.value = b.t; b.open > 0 ? u.c.value.setRGB(12, 5 + 3 * Math.sin(b.t * 16), 1) : u.c.value.setRGB(6, .5, .3); };
   function rigStep(b, dt) {
     if (P.z < -1800) warp(600); if (b.die !== undefined) { if (dying(b, dt, 3)) return; } else {
@@ -102,7 +103,7 @@ export function fight(X) {
       if ((b.co -= dt) < 0) { b.co = 3.4; b.cn = (b.cn || 0) + 1; const x = R(-7, 7); for (let i = 0; i < 5; i++) E.cores.push({ x, y: 1.2, z: P.z - 200 - i * 5, k: 0 }); if (b.cn % 3 === 0) E.cores.push({ x: -x, y: 1.4, z: P.z - 215, k: 1 }); }
       if (b.hp < b.max * .6 && Math.random() < .3) parts.smoke({ x: b.x + R(-2, 2), y: 7, z: b.z - R(2, 10) }, 1, { size: 1.6, v0: [0, 3, -P.sp * .8], a: .45, life: 1.2, col: [.05, .05, .055] }); if (Math.random() < .5) parts.sparks({ x: b.x + R(-3, 3), y: .2, z: b.z }, 2, 7, [9, 4, 1], [0, 1, -P.sp * .5]); if (b.open > 0 && Math.random() < .6) parts.fire({ x: b.x, y: 4.2, z: b.z + .6 }, 1, { sp: 2, size: .8, v0: [0, 2, -P.sp * .85], life: .3 });
     }
-    b.z = P.z - b.dist; const m = rig; m.g.position.set(b.x, Math.abs(Math.sin(b.t * 13)) * .07, b.z - 9.1); m.g.rotation.set(b.st === 'ram' ? .035 : 0, damp(m.g.rotation.y, Math.cos(b.t * .75) * -.06, 4, dt), b.die !== undefined ? Math.sin(b.die * 9) * .1 : 0); m.gun.rotation.y = damp(m.gun.rotation.y, Math.atan2(P.x - b.x, b.dist + 6), 5, dt); for (const w of m.wheels) w.rotation.x -= P.sp * dt / 1.57; m.neon.color.setScalar(b.st === 'ram' ? 1.4 + Math.sin(b.t * 22) : 1); doors(m, b, dt);
+    b.z = P.z - b.dist; const m = rig; m.g.position.set(b.x, Math.abs(Math.sin(b.t * 11)) * .35, b.z - 9.1); m.g.rotation.set(b.st === 'ram' ? .035 : 0, damp(m.g.rotation.y, Math.cos(b.t * .75) * -.06, 4, dt), b.die !== undefined ? Math.sin(b.die * 9) * .1 : 0); m.gun.rotation.y = damp(m.gun.rotation.y, Math.atan2(P.x - b.x, b.dist + 6), 5, dt); for (const l of m.legs) l.rotation.x = Math.sin(b.t * 11 + l.ph) * (b.st === 'ram' ? .75 : .5); m.neon.color.setScalar(b.st === 'ram' ? 1.4 + Math.sin(b.t * 22) : 1); doors(m, b, dt);
   }
   function shipStep(b, dt) {
     if (P.z < -4074) warp(624); if (b.die !== undefined) { if (dying(b, dt, 8)) return; } else {
@@ -110,7 +111,7 @@ export function fight(X) {
       if (b.st === 'go') { if (b.s > 2.6) { b.st = 'run'; b.s = 0; } }
       if (b.st === 'run') { if (b.cd < 0) { b.cd = rage ? 1.7 : 2.3; for (const s of rage ? [-1, 0, 1] : [-1, 1]) X.mine(b.x + s * 10, b.y + (s ? 0 : 5), b.z + 2, 2); sfx('eshot', b); } if (b.s > 6) { b.st = 'aim'; b.s = 0; b.bx = P.x + R(-20, 20); b.by = P.y + R(-10, 10); sfx('charge'); hint('Nó khóa mục tiêu! Bay ngang để né tia laser', 2.4); } }
       if (b.st === 'aim' || b.st === 'beam') { tx = P.x * .6 + b.x * .4; ty = Math.max(b.y, P.y + 4); const hot = b.st === 'beam', v = (rage ? 19 : 15.5) * dt; if (hot) { const dx = P.x - b.bx, dy = P.y - b.by, l = hyp(dx, dy) || 1; b.bx += dx / l * Math.min(l, v); b.by += dy / l * Math.min(l, v); } else { b.bx = damp(b.bx, P.x, 3, dt); b.by = damp(b.by, P.y, 3, dt); }
-        const o = V3(b.x, b.y - 4.5, b.z + 1), e = V3(b.bx, b.by, P.z), l = o.distanceTo(e) + 5; beam.visible = true; beam.position.copy(o); beam.lookAt(e); const w = hot ? .8 + Math.sin(b.t * 60) * .12 : .07; beam.children[0].scale.set(w * 1.6, w * 1.6, l); beam.children[1].scale.set(w * .5, w * .5, l);
+        const o = V3(b.x, b.y + 2.9, b.z + 4.4), e = V3(b.bx, b.by, P.z), l = o.distanceTo(e) + 5; beam.visible = true; beam.position.copy(o); beam.lookAt(e); const w = hot ? .8 + Math.sin(b.t * 60) * .12 : .07; beam.children[0].scale.set(w * 1.6, w * 1.6, l); beam.children[1].scale.set(w * .5, w * .5, l);
         if (hot) { G.shake = Math.max(G.shake, .22); parts.sparks(e, 5, 16, [12, 2, .6], [0, 0, -P.sp * .6], false); if (hyp(b.bx - P.x, b.by - P.y) < 2.7) hurt(15, tip('<kbd>Space</kbd> lộn vòng để thoát tia laser', 'Bấm <b>Lộn vòng</b> để thoát tia laser')); }
         if (!hot && b.s > 1.5) { b.st = 'beam'; b.s = 0; sfx('beam'); } else if (hot && b.s > 2.7) { noBeam(); open(b, 5.8); hint(tip('Quá nhiệt! Bắn vào lõi, hoặc <kbd>Shift</kbd> áp sát rồi <kbd>Space</kbd> lộn vòng chém', 'Quá nhiệt! Bắn vào lõi, hoặc giữ <b>Tăng tốc</b> áp sát rồi <b>Lộn vòng</b>'), 3.5); sfx('wall', b); parts.smoke({ x: b.x, y: b.y, z: b.z }, 14, { size: 3, a: .4, v0: [0, 2, -P.sp * .8] }); } }
       if (b.st === 'open') { far = G.boost ? 13 : 38; k = 2; tx = P.x * .9 + Math.sin(b.t * .6) * 7; ty = P.y + 3; b.open -= dt; if (P.barrel > .1 && b.dist < 20 && hyp(b.x - P.x, b.y - P.y) < 9 && !b.bit) { b.bit = 1; const s = { x: b.x, y: b.y, z: b.z + 1 }; F.hitBoss(16, s, 'melee'); impact(s, 1.6, { stop: .08 }); sfx('clawhit'); gain(500, 'Cánh chém'); F.melee(); b.dist += 12; } if (P.barrel <= 0) b.bit = 0; if (Math.random() < .7) parts.fire({ x: b.x + R(-1, 1), y: b.y, z: b.z + .5 }, 1, { sp: 3, size: 1.3, v0: [0, 3, -P.sp * .85], life: .4 }); if (b.open <= 0) { b.open = 0; b.st = 'run'; b.s = 0; b.cd = 1; sfx('stomp'); } }
@@ -119,10 +120,10 @@ export function fight(X) {
       if ((b.co -= dt) < 0) { b.co = 4; b.cn = (b.cn || 0) + 1; const x = clamp(P.x + R(-22, 22), -60, 60), y = clamp(P.y + R(-14, 14), 50, 145), z = P.z - 260; if (!world.obst.some(o => Math.abs(o.z - z) < 30 && Math.abs(o.x - x) < o.w / 2 + 9 && y < o.h + 8)) for (let i = 0; i < 6; i++) E.cores.push({ x, y, z: z - i * 6, k: i === 5 && b.cn % 3 === 0 ? 1 : 0 }); }
       if (b.hp < b.max * .6 && Math.random() < .4) parts.smoke({ x: b.x + 7, y: b.y, z: b.z }, 1, { size: 2, v0: [0, 1, -P.sp * .7], a: .4, life: 1.4, col: [.05, .05, .055] });
     }
-    b.z = P.z - b.dist; for (const s of [-1, 1]) parts.fire({ x: b.x + s * 9.4, y: b.y - .9, z: b.z - 1.8 }, 1, { sp: 1, size: .8, v0: [0, 0, -P.sp * .75], life: .2, col: [1, 3, 6] });
-    ship.g.position.set(b.x, b.y - .4, b.z - 11.2); ship.g.rotation.set(Math.sin(b.t) * .04, 0, clamp(-(b.vx || 0) * .016, -.45, .45) + (b.roll || 0)); ship.neon.color.setScalar(b.st === 'aim' ? 1.3 + Math.sin(b.t * 30) : 1); doors(ship, b, dt);
+    b.z = P.z - b.dist; for (const s of [-1, 1]) parts.fire({ x: b.x + s * 9.4, y: b.y, z: b.z - 9.9 }, 1, { sp: 1, size: .8, v0: [0, 0, -P.sp * .75], life: .2, col: [1, 3, 6] });
+    { const fr = b.st === 'dive' || b.rush ? 7.5 : 4.2, ph = b.t * fr, fl = Math.sin(ph); b.fy = Math.max(0, -Math.cos(ph)) * .55; for (const w of ship.wings) w.rotation.set(-.5 + fl * .12, w.side * (.12 - fl * .1), w.side * (.34 + fl * .62)); } ship.g.position.set(b.x, b.y - .4 + (b.fy || 0), b.z - 11.2); ship.g.rotation.set(Math.sin(b.t) * .04, 0, clamp(-(b.vx || 0) * .016, -.45, .45) + (b.roll || 0)); ship.neon.color.setScalar(b.st === 'aim' ? 1.3 + Math.sin(b.t * 30) : 1); doors(ship, b, dt);
   }
-  const foe = foes(X, { F, warp, eshot, dying, open, beam });
+  const foe = foes(X, { F, warp, eshot, dying, open, beam }); burnable(rig.g, ship.g, ...foe.roots);
   F.boss = (b, dt) => b.kind === 'rig' ? rigStep(b, dt) : b.kind === 'ship' ? shipStep(b, dt) : foe[b.kind](b, dt);
   // ---------- Mỗi khung hình ----------
   F.update = dt => {

@@ -114,9 +114,38 @@ export class Sound {
     if (L.wind) { set(L.wind.o.playbackRate, .75 + k * .75); set(L.wind.g.gain, under ? 0 : on ? k * k * .42 * (form === 'eagle' ? 1.7 : 1) + (boost ? .12 : 0) : .02); } if (L.sea) set(L.sea.g.gain, under ? .55 : 0, .2); if (L.city) set(L.city.g.gain, !under && (stage === 'city' || stage === 'climb' || (stage === 'sky' && alt < 60)) ? .22 : 0, .4); if (L.alarm) set(L.alarm.g.gain, low ? .13 : 0, .1);
     set(this.lp.frequency, under ? 1500 : 20000, .12); set(this.wet.gain, (stage === 'city' || stage === 'fort' || stage === 'canyon' || stage === 'port' || stage === 'cave') && !under ? .55 : under ? .4 : .2, .3); if (under && play && t - (this.sn || 0) > 7) { this.sn = t; this.fx('sonar'); }
   }
+  // Bass méo: răng cưa qua bộ lọc mở rồi khép, rồi qua bộ bão hòa cho gằn tiếng
+  grit(t, dur, f, g, cut = 1400) {
+    const c = this.c; if (!this.dist || this.dist.context !== c) { this.dist = c.createWaveShaper(); const n = 1024, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = Math.tanh(x * 3.2) / Math.tanh(3.2); } this.dist.curve = k; this.dist.oversample = '2x'; this.dist.connect(this.mg); }
+    const a = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6; lp.frequency.setValueAtTime(cut, t); lp.frequency.exponentialRampToValueAtTime(160, t + dur); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    for (const [k, ty] of [[1, 'sawtooth'], [1.006, 'sawtooth'], [.5, 'square']]) { const o = c.createOscillator(); o.type = ty; o.frequency.value = f * k; o.connect(lp); o.start(t); o.stop(t + dur); } lp.connect(a).connect(this.dist);
+  }
+  // Nhạc màn hình chính: 150 nhịp, trống dồn, bass méo, riff kim loại, dồn lên mỗi 8 ô nhịp
+  theme() {
+    const S = 60 / 150 / 4, g = this.mg, P = [0, 3, 7, 10, 12, 10, 7, 3];
+    while (this.nx < this.c.currentTime + .15) {
+      const t = this.nx, i = this.st++, b = i % 16, bar = Math.floor(i / 16) % 16, sec = bar >> 2, root = [73.4, 58.3, 65.4, 55][bar % 4], fill = bar % 8 === 7, big = bar >= 8;
+      // trống: kick bốn phách, snare 2 và 4, hi-hat mười sáu, dồn trống cuối câu
+      if (b % 4 === 0 && !(fill && b > 11)) { this.tone(t, .3, 165, 42, .95, 'sine', g); this.noise(t, .012, 4000, 1500, .35, 'bandpass', g); }
+      if (b % 8 === 4) { this.noise(t, .2, 2200, 900, .5, 'bandpass', g, 1.2); this.tone(t, .12, 220, 150, .25, 'triangle', g); this.noise(t + .012, .14, 1500, 1200, .22, 'bandpass', g, 2); }
+      if (fill && b >= 8) { this.noise(t, .1, 1800 + b * 120, 900, .26 + (b - 8) * .04, 'bandpass', g); this.tone(t, .14, 120 + b * 10, 70, .35, 'sine', g); }
+      this.noise(t, b % 4 === 2 ? .11 : .028, 9500, 7200, b % 4 === 2 ? .12 : .07, 'highpass', g);
+      if (b === 0 && bar % 4 === 0) this.noise(t, 1.6, 7000, 3000, .16, 'highpass', g);
+      // bass: nảy theo móc đơn, quãng tám nhảy để tạo đà
+      if (b % 4 !== 0) this.grit(t, S * .9, root * ([3, 7, 11, 14].includes(b) ? 2 : 1), .2, big ? 2200 : 1300);
+      else this.grit(t, S * .5, root * .5, .14, 600);
+      // hợp âm chặn (power chord) đầu ô nhịp và nhịp nghịch
+      if (b === 0 || b === 6 || b === 10) for (const k of [2, 3, 4]) this.tone(t, b ? .22 : .5, root * k, root * k, .045, 'sawtooth', g);
+      // riff chính ở nửa sau, lên quãng tám ở đoạn cao trào
+      if (sec >= 1 && b % 2 === 0) { const q = P[(b / 2 + bar) % 8] + (sec === 3 ? 12 : 0); this.tone(t, S * 1.8, root * 4 * 2 ** (q / 12), root * 4 * 2 ** (q / 12), sec === 3 ? .065 : .05, 'square', g); }
+      // tiếng gió vút lên báo đoạn mới
+      if (fill && b === 0) this.noise(t, S * 16, 400, 9000, .14, 'bandpass', g, 2.5);
+      this.nx += S;
+    }
+  }
   // Nhạc nền 128 nhịp, đậm dần theo tình thế (heat 0..1)
   music() {
-    if (!this.on || document.hidden) { this.nx = this.c.currentTime + .1; return; } const S = 60 / 128 / 4, H = this.heat ?? .4;
+    if (!this.on || document.hidden) { this.nx = this.c.currentTime + .1; return; } if (this.menu) { if (!this.wasMenu) { this.st = 0; this.wasMenu = 1; } return this.theme(); } if (this.wasMenu) { this.wasMenu = 0; this.st = 0; } const S = 60 / 128 / 4, H = this.heat ?? .4;
     while (this.nx < this.c.currentTime + .15) { const t = this.nx, i = this.st++, b = i % 16, bar = Math.floor(i / 16) % 8, root = [36.7, 36.7, 43.65, 32.7, 36.7, 36.7, 49, 55][bar], g = this.mg;
       if (H > .25) { if (b % 4 === 0) this.tone(t, .22, 130, 38, .55, 'sine', g); if (b % 8 === 4) { this.noise(t, .18, 3200, 900, .26, 'bandpass', g); this.tone(t, .1, 210, 150, .12, 'triangle', g); } if (b % 2) this.noise(t, b % 4 === 3 ? .07 : .035, 9000, 7000, .07, 'highpass', g); }
       if (![0, 7].includes(b)) this.tone(t, S * 1.2, root * (b % 8 === 6 ? 2 : 1), root, H > .25 ? .18 : .1, 'sawtooth', g); if (bar >= 4 && H > .25 && [0, 3, 6, 10, 12].includes(b)) this.tone(t, .3, root * [8, 12, 9.6, 8, 14.2][[0, 3, 6, 10, 12].indexOf(b)], root * 8, .05, 'triangle', g); if (H > .8 && b % 2 === 0) this.tone(t, .09, root * (b % 4 ? 6 : 4), root * 4, .05, 'square', g); if (b === 0 && bar % 2 === 0) for (const k of [4, 4.76, 6]) this.tone(t, S * 30, root * k, root * k * 1.002, .035, 'sawtooth', g); this.nx += S; }

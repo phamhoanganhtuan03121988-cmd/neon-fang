@@ -5,7 +5,17 @@ const hyp = Math.hypot, N = 10;
 export function wild(c) {
   const { scene, G, P, E, mech, parts, F, sfx, gain, impact, deb, bolt, heal, burst, V3 } = c; let run = null; const rings = [];
   // Vòng sóng bay tới trước: siêu âm, sóng đuôi, tiếng nổ phá tường âm thanh
-  const RG = new THREE.TorusGeometry(1, .035, 5, lo(56, 36)), pool = Array.from({ length: N }, () => { const m = new THREE.Mesh(RG, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
+  // Vòng xung kích vẽ bằng shader: vành dày có lõi trắng nóng, viền tán sắc, hai gợn sóng phụ và tia tỏa
+  const RG = new THREE.PlaneGeometry(2, 2), RV = 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    RF = `varying vec2 q;uniform vec3 c;uniform float k,t,s;
+    float h(float x){return fract(sin(x*127.1)*43758.5);}
+    void main(){float r=length(q),a=atan(q.y,q.x),w=.05+.06*k;
+      float m=exp(-pow((r-.86)/w,2.)),hot=exp(-pow((r-.86)/(w*.28),2.)),in1=exp(-pow((r-.86+.2*s)/(w*.7),2.))*.45,in2=exp(-pow((r-.86+.38*s)/(w*.5),2.))*.22;
+      float ray=pow(max(0.,sin(a*18.+h(floor(a*3.))*6.)),6.)*smoothstep(.35,.86,r)*smoothstep(1.,.86,r)*.6,fill=smoothstep(.9,.2,r)*smoothstep(0.,.86,r)*.1;
+      float rip=.7+.3*sin(a*7.+t*20.)*sin(a*3.-t*9.);
+      vec3 col=c*(m*rip+in1+in2+ray+fill)+vec3(1.)*hot*length(c)*.35+vec3(c.b,c.r,c.g)*.25*exp(-pow((r-.86-w)/(w*.6),2.));
+      float e=k*smoothstep(1.,.97,r);if(e*(m+in1+ray+fill)<.003)discard;gl_FragColor=vec4(col*e,1.);}`,
+    pool = Array.from({ length: N }, () => { const m = new THREE.Mesh(RG, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, k: { value: 1 }, t: { value: 0 }, s: { value: 1 } }, vertexShader: RV, fragmentShader: RF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.visible = false; m.frustumCulled = false; m.renderOrder = 11; scene.add(m); return m; });
   const CG = new THREE.BoxGeometry(1.5, 1.5, 3.4), box = new THREE.InstancedMesh(CG, new THREE.MeshStandardMaterial({ metalness: .5, roughness: .5 }), 24), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), O1 = new THREE.Vector3(1, 1, 1), A = V3(); for (let i = 0; i < 24; i++) box.setColorAt(i, new THREE.Color(...[[.03, .16, .42], [.62, .17, .02], [.5, .5, .52]][i % 3])); box.count = 0; box.frustumCulled = false; scene.add(box);
   const ring = o => { if (rings.length >= N) rings.shift(); rings.push({ x: P.x, y: P.y, z: P.z - 3, r: 2, t: 0, life: .8, v: 110, grow: 20, dm: 0, how: 'melee', col: [1, 6, 5], seen: new Set(), ...o }); };
   const live = () => E.boss && E.boss.hp > 0 && E.boss.die === undefined ? E.boss : null;
@@ -54,14 +64,14 @@ export function wild(c) {
   };
   return {
     key: (f, id) => K[f][id](), ult: (f, id) => { const u = U[f][id]; if (!u) return false; u(); return true; }, shift(d) { for (const r of rings) r.z += d; },
-    clear() { run = null; rings.length = 0; for (const m of pool) m.visible = false; box.count = 0; },
+    pool, clear() { run = null; rings.length = 0; for (const m of pool) m.visible = false; box.count = 0; },
     update(dt) {
       if (run) { const r = run; if (mech.cur !== 'eagle' && mech.cur !== 'shark' || mech.morphing || G.mode !== 'play') run = null; else { r.each?.(); r.nx -= dt; if (r.nx <= 0) { r.nx += r.every; r.f(r.n++); } if ((r.t -= dt) <= 0 && run === r) run = null; } }
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i]; if ((r.t += dt) < 0) { r.x = P.x; r.y = P.y; r.z = P.z - 3; continue; } r.z -= (P.sp + r.v) * dt; r.r += r.grow * dt; if (r.t > r.life) { rings.splice(i, 1); continue; } if (!r.dm) continue; const on = (o, k, f) => { if (!r.seen.has(o) && o.z > r.z - 4 && o.z < P.z + 4 && hyp(o.x - r.x, o.y - r.y) < r.r + k) { r.seen.add(o); f(); return 1; } return 0; }; let n = 0;
         for (const d of E.drones) if (d.hp > 0) n += on(d, 3, () => d.hp = 0); for (const m of E.mines) if (!m.dead) n += on(m, 3, () => m.dead = m.safe = true); E.shots = E.shots.filter(q => q.me || q.z < r.z || hyp(q.x - r.x, q.y - r.y) > r.r + 1); if (n) { if (r.name) gain(150 * n, r.name); heal(); sfx('clawhit'); } const b = live(); if (b) on(b, b.r, () => { F.hitBoss(r.dm, { x: b.x, y: b.y, z: b.z + 3 }, r.how); if (r.how === 'melee') heal(); });
       }
-      pool.forEach((m, i) => { const r = rings[i]; m.visible = !!r && r.t >= 0; if (!m.visible) return; const k = 1 - r.t / r.life; m.position.set(r.x, r.y, r.z); m.scale.set(r.r, r.r, Math.max(1, r.r * .5)); m.material.color.setRGB(...r.col).multiplyScalar(k * .8); });
+      pool.forEach((m, i) => { const r = rings[i]; m.visible = !!r && r.t >= 0; if (!m.visible) return; const k = 1 - r.t / r.life; m.position.set(r.x, r.y, r.z); m.scale.set(r.r * 1.16, r.r * 1.16, 1); const u = m.material.uniforms; u.c.value.setRGB(...r.col).multiplyScalar(.9); u.k.value = k * k * (3 - 2 * k) * Math.min(1, r.t * 14); u.t.value = r.t; u.s.value = .6 + .4 * k; });
       let j = 0; for (const q of E.shots) if (q.cn && j < 24) { q.q += dt * 3; Q.setFromEuler(EU.set(q.q, q.q * .6, 0)); box.setMatrixAt(j++, M.compose(A.set(q.x, q.y, q.z), Q, O1)); } box.count = j; box.instanceMatrix.needsUpdate = true;
     },
   };

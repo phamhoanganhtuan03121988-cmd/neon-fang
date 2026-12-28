@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { grid, Kit, crease, detail, plate, spike, rbox, gear } from './geo.js';
+import { grid, Kit, crease, detail, plate, spike, rbox, gear, tube } from './geo.js';
 import { clamp, lerp, smooth, rng, lo } from './core.js';
 const { sin, cos, PI, abs, max, min, sqrt } = Math, S = (a, b, v) => smooth(a, b, v);
 // nội suy theo bảng [z, giá trị]
@@ -60,7 +60,7 @@ export function mineModel() {
 }
 // ---------- Bạch tuộc thép ----------
 export function bossModel() {
-  const a = new Kit(), l = new Kit(), D = [.055, .05, .08], M = [.2, .19, .25], V = [.085, .045, .15], eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, .6, 4) });
+  const a = new Kit(), l = new Kit(), D = [.03, .032, .038], M = [.15, .15, .165], V = [.065, .06, .055], eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 3.2, .45) });
   const R = u => 5.7 * Math.pow(sin(PI * min(1, .13 + u * .87)), .62) * (1 - .2 * u), Yv = u => lerp(-4.2, 9.2, u); // đầu
   a.add(grid(40, 48, (u, v) => { const t = v * PI * 2, r = R(u) * (1 + .035 * cos(t * 8)), y = Yv(u); return [sin(t) * r, y, cos(t) * r - u * u * 3.2]; }, { ang: 1 }), D);
   // vảy giáp xếp lớp
@@ -68,8 +68,8 @@ export function bossModel() {
   // hốc mắt, cánh chớp
   const ey = -.2, ez = 5.15; for (const [r, tb, c, z] of [[2.75, .5, M, 0], [2.35, .24, D, .42], [3.15, .22, D, -.2]]) a.add(new THREE.TorusGeometry(r, tb, 12, 48), c, [0, ey, ez + z]); for (let i = 0; i < 14; i++) { const t = i / 14 * PI * 2; a.cyl(D, [cos(t) * 2.78, ey + sin(t) * 2.78, ez + .48], .16, .14, [PI / 2, 0, 0], 6); a.add(plate(), M, [cos(t) * 1.95, ey + sin(t) * 1.95, ez + .32], [0, 0, t + PI / 2 + .5], [.62, 1.15, .4]); }
   for (let i = 0; i < 16; i++) { const t = i / 16 * PI * 2; if (cos(t) < .8) { l.add(new THREE.SphereGeometry(.24, 10, 8), [1, 1, 1], [sin(t) * 5.05, -2.5, cos(t) * 5.05]); a.add(new THREE.TorusGeometry(.33, .1, 6, 14), M, [sin(t) * 5.0, -2.5, cos(t) * 5.0], [0, t, 0]); } a.add(spike(), i % 2 ? M : V, [sin(t) * 5.5, 1.2 + (i % 3) * 1.4, cos(t) * 5.2 - .6], [PI * .38 * cos(t), 0, -PI * .38 * sin(t)], cos(t) > .75 ? [.01, .01, .01] : [.7, 3.2, .6]); }
-  for (const s of [-1, 1]) { a.cyl(M, [s * 4.7, -1.4, 2.6], .75, 2.6, [PI / 2 - .3, 0, s * .4], 20, .55); a.add(new THREE.TorusGeometry(.62, .16, 8, 20), D, [s * 5.0, -1.05, 3.85], [-.2, s * .3, 0]); l.add(new THREE.CircleGeometry(.5, 20), [.6, .6, .6], [s * 5.02, -1.03, 3.93], [-.2, s * .3, 0]); }
-  const bm = detail(new THREE.MeshStandardMaterial({ metalness: .8, roughness: .36, vertexColors: true, envMapIntensity: 2.3, emissive: 0x0d0618, side: THREE.DoubleSide }), { sc: .35, amt: .5 }), g = new THREE.Group(); g.add(new THREE.Mesh(a.build(), bm), new THREE.Mesh(l.build(), eyeM));
+  for (const s of [-1, 1]) { a.add(tube([[s * .35, ey + 2.05, ez + .95], [s * 1.5, ey + 2.6, ez + .75], [s * 2.6, ey + 3.25, ez + .15], [s * 3.5, ey + 3.9, ez - .9]], u => .62 * (1 - u * .5), 14, 10, .6), D); for (let q = 0; q < 3; q++) a.add(spike(), M, [s * (1.2 + q * .9), ey + 2.95 + q * .4, ez + .5 - q * .4], [-.6, 0, -s * (.5 + q * .15)], [.35, 1.3 + q * .3, .35]); l.add(new THREE.TorusGeometry(2.25, .05, 6, 48, PI * .55), [1, 1, 1], [0, ey, ez + .5], [0, 0, s > 0 ? PI * .22 : PI * .23 + PI]); a.add(plate(), D, [s * 1.9, ey + 3.05, ez + .4], [-.55, 0, s * .55], [3.4, 1.6, .9]); a.add(spike(), M, [s * 3.4, ey + 3.6, ez - .2], [-.3, 0, -s * .9], [.5, 2.4, .5]); a.cyl(M, [s * 4.7, -1.4, 2.6], .75, 2.6, [PI / 2 - .3, 0, s * .4], 20, .55); a.add(new THREE.TorusGeometry(.62, .16, 8, 20), D, [s * 5.0, -1.05, 3.85], [-.2, s * .3, 0]); l.add(new THREE.CircleGeometry(.5, 20), [.6, .6, .6], [s * 5.02, -1.03, 3.93], [-.2, s * .3, 0]); }
+  const bm = detail(new THREE.MeshStandardMaterial({ metalness: .8, roughness: .36, vertexColors: true, envMapIntensity: 2.3, emissive: 0x070504, side: THREE.DoubleSide }), { sc: .35, amt: .5, tech: .18, tc: [3.2, .8, .12] }), g = new THREE.Group(); g.add(new THREE.Mesh(a.build(), bm), new THREE.Mesh(l.build(), eyeM));
   const eye = new THREE.Mesh(new THREE.SphereGeometry(1.9, 32, 24), new THREE.ShaderMaterial({ uniforms: { c: { value: eyeM.color }, t: { value: 0 } }, vertexShader: `varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec3 p;uniform vec3 c;uniform float t;void main(){float r=length(p.xy)/1.9,a=atan(p.y,p.x);float f=.5+.5*sin(a*36.+sin(r*22.-t*3.)*1.5);vec3 k=c*mix(.12,.75,f)*smoothstep(.2,.42,r)*smoothstep(.98,.55,r);k+=c*.9*smoothstep(.05,0.,abs(r-.62-.03*sin(t*4.)));float sl=length(vec2(p.x*3.4,p.y))/1.9;k*=smoothstep(.36,.46,sl);k+=c*.8*smoothstep(.06,0.,abs(sl-.46));gl_FragColor=vec4(k+c*.03,1.);}` })); eye.position.set(0, ey, ez - .55); g.add(eye);
   // đốt xúc tu
   const sg = new Kit(); sg.add(new THREE.LatheGeometry([[.5, -.52], [.62, -.46], [.66, -.36], [.6, -.28], [.52, -.24], [.5, .1], [.55, .16], [.55, .24], [.47, .3], [.45, .52]].map(q => new THREE.Vector2(...q)), 18), V); sg.add(plate(), M, [0, 0, .46], [0, 0, 0], [.75, 1.05, .4]); for (const s of [-1, 1]) sg.cyl(M, [s * .55, 0, .1], .06, .85, [0, 0, 0], 8); sg.add(new THREE.LatheGeometry([[.12, -.12], [.3, -.1], [.36, .05], [.3, .1], [.2, .02], [.1, 0]].map(q => new THREE.Vector2(...q)), 14), D, [0, 0, -.6], [-PI / 2, 0, 0]);

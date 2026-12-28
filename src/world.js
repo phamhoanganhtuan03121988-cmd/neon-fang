@@ -179,7 +179,7 @@ export class World {
     list.forEach(([x, z, w, h, d], i) => { m.makeScale(w, h, d).setPosition(x, 0, z); im.setMatrixAt(i, m); });
     lit.forEach(([x, z, w, h, d, on, k], i) => { m.makeScale(w, on, d).setPosition(x, h + .3, z); ne.setMatrixAt(i, m); ne.setColorAt(i, c.setRGB(...(k % 2 ? [.25, .7, 1] : [1.3, .92, .52]))); });
     { const K = new Kit(), G = [.075, .075, .085]; if (LITE) { const B = new THREE.BoxGeometry(1, 1, 1); K.add(B, G, [.18, .5, .1], [0, 0, 0], [.42, 1, .36]); K.add(B, [.05, .05, .055], [-.25, .3, -.22], [0, 0, 0], [.3, .6, .3]); K.cyl([.3, .3, .32], [.2, 1.9, .1], .012, 2, [0, 0, 0], 4); } else { K.box(G, [.18, .5, .1], [.42, 1, .36], [0, 0, 0], .02); K.box([.05, .05, .055], [-.25, .3, -.22], [.3, .6, .3], [0, 0, 0], .02); for (const [x, z] of [[-.25, .25], [-.05, -.3], [.35, -.3]]) K.cyl([.12, .12, .13], [x, .2, z], .07, .4, [0, 0, 0], 12); K.cyl([.3, .3, .32], [.2, 1.9, .1], .012, 2.0, [0, 0, 0], 6); K.cyl([.3, .3, .32], [.32, 1.5, .02], .008, 1.2, [0, 0, 0], 6); } const rf = new THREE.InstancedMesh(K.build(), this.dark, list.length), rl = new THREE.InstancedMesh(LITE ? new THREE.OctahedronGeometry(.5) : new THREE.SphereGeometry(.5, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .3, .22) }), list.length); list.forEach(([x, z, w, h, d, , , j], i) => { m.makeScale(w, 6 + j * 1.6, d).setPosition(x, h, z); rf.setMatrixAt(i, m); m.makeScale(1, 1, 1).setPosition(x + w * .2, h + 2.9 * (6 + j * 1.6), z + d * .1); rl.setMatrixAt(i, m); }); rf.frustumCulled = rl.frustumCulled = false; this.scene.add(rf, rl); this.roofs = [rf, rl]; }
-    im.frustumCulled = ne.frustumCulled = false; this.towers = im; this.edges = ne; this.scene.add(im, ne);
+    im.frustumCulled = ne.frustumCulled = false; this.towers = im; this.edges = ne; this.scene.add(im, ne); this.blist = list; this.litIx = new Map(lit.map((b, i) => [b, i])); this.down = new Map();
   }
   buildGround() {
     const vs = `varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
@@ -246,6 +246,14 @@ export class World {
     // đàn cá
     const fg = fishGeo(); this.fish = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .32, side: THREE.DoubleSide }), lo(420, 210)); this.fish.frustumCulled = false; this.sea.add(this.fish); this.fd = Array.from({ length: lo(420, 210) }, (_, i) => ({ g: i % 6, a: r() * 6.28, r: 3 + r() * 9, y: (r() - .5) * 7, s: .5 + r() * .5 }));
   }
+  // Tòa nhà sập: lún xuống, nghiêng về phía đường; qua sau camera thì dựng lại (phố lặp vòng)
+  topple(z0, side, near = 90) { if (!this.towers.visible) return null; let best = -1, bd = 1e9; this.blist.forEach((b, i) => { const ax = Math.abs(b[0]); if (this.down.has(i) || ax < 40 || ax > 140 || (side && Math.sign(b[0]) !== side)) return; const d = Math.abs(b[1] - z0) + (ax - 40) * .4; if (d < bd && Math.abs(b[1] - z0) < near) { bd = d; best = i; } }); if (best < 0) return null; const b = this.blist[best], f = { i: best, t: 0, b, s: Math.sign(b[0]), rx: (Math.random() - .5) * .25 }; this.down.set(best, f); return f; }
+  fallStep(dt, cz) { if (!this.down.size) return; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), [rf, rl] = this.roofs, li = i => this.litIx.get(this.blist[i]);
+    for (const [i, f] of this.down) { const [x, z, w, h, d, , , j] = f.b;
+      if (z > cz + 60 || z < cz - 1200) { this.towers.setMatrixAt(i, m.makeScale(w, h, d).setPosition(x, 0, z)); rf.setMatrixAt(i, m.makeScale(w, 6 + j * 1.6, d).setPosition(x, h, z)); rl.setMatrixAt(i, m.makeScale(1, 1, 1).setPosition(x + w * .2, h + 2.9 * (6 + j * 1.6), z + d * .1)); const l = li(i); if (l !== undefined) this.edges.setMatrixAt(l, m.makeScale(w, f.b[5], d).setPosition(x, h + .3, z)); this.down.delete(i); }
+      else { f.t += dt; const k = Math.min(1, f.t / 3.4), kk = k * k, sh = f.t < 3.4 ? Math.sin(f.t * 47) * .5 * (1 - k) : 0; this.towers.setMatrixAt(i, m.compose(v.set(x + sh, -h * .9 * kk, z), q.setFromEuler(e.set(f.rx * .3 * kk, 0, f.s * .055 * kk)), sc.set(w, h, d))); rf.setMatrixAt(i, Z0); rl.setMatrixAt(i, Z0); const l = li(i); if (l !== undefined) this.edges.setMatrixAt(l, Z0); }
+    }
+    for (const o of [this.towers, rf, rl, this.edges]) o.instanceMatrix.needsUpdate = true; }
   update(cam, st, t) {
     const cz = cam.position.z, cy = cam.position.y; U.uCam.value.copy(cam.position);
     if (isLand(st)) { for (const c of this.placed) c.visible = false; for (const o of [this.cyl, this.cylN, this.towers, this.edges, ...this.roofs, this.land, this.road, this.sea, this.ocean]) o.visible = false; return; }

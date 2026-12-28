@@ -5,7 +5,7 @@ import { R, clamp, damp, smooth, lerp, lo } from './core.js';
 const { sin, cos, PI, abs, max, min } = Math;
 export function foes2(X, T, sup, litf) {
   const { G, P, E, scene, parts, sfx, hint, tip, impact, hurt, gain } = X, { F, warp, eshot, dying, open } = T, S = () => X.S(), f = () => X.mech.cur;
-  const cr = crabModel(), wo = wormModel(), an = antModel(), all = [cr.g, wo.g, wo.seg, an.g]; for (const o of all) { o.visible = false; scene.add(o); } let hist = []; const o = new THREE.Object3D(), a = new THREE.Vector3();
+  const cr = crabModel(), wo = wormModel(), an = antModel(), all = [cr.g, wo.g, wo.seg, wo.lit, an.g]; for (const o of all) { o.visible = false; scene.add(o); } let hist = []; const o = new THREE.Object3D(), a = new THREE.Vector3();
   const doors = (m, b, dt) => { b.dk = damp(b.dk || 0, b.open > 0 || b.die !== undefined ? 1 : 0, 9, dt); for (const d of m.doors) { d.position.x = d.s * b.dk * m.slide; d.rotation.y = d.s * b.dk * .8; } };
   // Xe tăng tốc húc vào trùm đang mắc kẹt
   const ram = (b, dt, on, y) => { b.hc = (b.hc || 0) - dt; if (on && G.boost && f() === 'truck' && b.hc < 0) { b.hc = .7; const s = { x: (b.x + P.x) / 2, y, z: P.z - 6 }; P.sp *= .72; b.dist += 5; G.rec = 1.2; impact(s, 1.5, { stop: .07 }); return s; } return null; };
@@ -50,7 +50,7 @@ export function foes2(X, T, sup, litf) {
     }
     b.z = P.z - b.dist; b.mo = damp(b.mo || 0, mouth, 10, dt); const m = wo; m.head.position.set(b.x, b.y, b.z); m.head.lookAt(lerp(b.x, P.x, .5), b.y + (b.open > 0 ? -5 : b.up > .5 ? -3.5 : -1), P.z + 2); m.head.rotateZ(b.t * .5); for (const j of m.jaws) j.q.rotation.x = -b.mo * .95 + .12; litf()(m, b);
     hist.unshift([b.t, b.x, b.y]); while (hist.length > 2 && hist[hist.length - 1][0] < b.t - 3) hist.pop(); let j = 0; const at = i => { const t = b.t - i * .058; while (j < hist.length - 2 && hist[j + 1][0] > t) j++; const h = hist[j], n = hist[j + 1] || h, q = h[0] === n[0] ? 0 : clamp((h[0] - t) / (h[0] - n[0]), 0, 1), u = min(1, i / 6), x1 = lerp(h[1], n[1], q), y1 = lerp(h[2], n[2], q), x2 = b.x + sin(b.t * 2 - i * .35) * .7 * u, y2 = b.y - .4 - i * i * .16 - i * .5; return a.set(lerp(x1, x2, b.up), lerp(y1, y2, b.up), b.z - 3 - lerp(i * 2.15, sin(min(1, i / 7) * 1.57) * 6, b.up)).clone(); };
-    let p = at(0); for (let i = 0; i < WS; i++) { const n = at(i + 1), s = 3 * (1 - .7 * (i / WS) ** 1.6); o.position.copy(p).add(n).multiplyScalar(.5); o.lookAt(p); o.scale.set(s, s, max(1.2, p.distanceTo(n)) * 1.18); o.updateMatrix(); m.seg.setMatrixAt(i, o.matrix); if (p.y * n.y < 0 && Math.random() < .5) sand(p.x, p.z, 1, .9); p = n; } m.seg.instanceMatrix.needsUpdate = true;
+    let p = at(0); for (let i = 0; i < WS; i++) { const n = at(i + 1), s = 3 * (1 - .7 * (i / WS) ** 1.6); o.position.copy(p).add(n).multiplyScalar(.5); o.lookAt(p); o.scale.set(s, s, max(1.2, p.distanceTo(n)) * 1.18); o.updateMatrix(); m.seg.setMatrixAt(i, o.matrix); m.lit.setMatrixAt(i, o.matrix); if (p.y * n.y < 0 && Math.random() < .5) sand(p.x, p.z, 1, .9); p = n; } m.seg.instanceMatrix.needsUpdate = m.lit.instanceMatrix.needsUpdate = true;
   }
   // ---------- Kiến chúa ----------
   function ant(b, dt) {
@@ -73,9 +73,9 @@ export function foes2(X, T, sup, litf) {
     if ((b.mt = (b.mt || 0) - dt) < -9) b.mt = 0; const mo = b.st === 'rush' ? .75 + .25 * sin(b.t * 18) : b.open > 0 ? .7 : b.mt > 0 ? .6 : .18 + .12 * sin(b.t * 5); for (const j of m.mand) j.rotation.y = damp(j.rotation.y, j.s * mo * .8, 14, dt);
     for (const l of m.legs) { const r = w + l.i * 2.1 + (l.s > 0 ? PI : 0); l.rotation.set(0, sin(r) * .32, l.s * (max(0, cos(r)) * .22 - dn * .6)); } doors(m, b, dt); litf()(m, b);
   }
-  const D = { crab: { g: [cr.g], b: { name: 'Cua thép', hp: 200, dist: 150, y: 6.7, sh: 2, r: 5.6 } }, worm: { g: [wo.g, wo.seg], b: { name: 'Sâu cát', hp: 285, dist: 140, y: -8, r: 4.6 } }, ant: { g: [an.g], b: { name: 'Kiến chúa', hp: 330, dist: 130, y: 5.9, r: 5 } } };
+  const D = { crab: { g: [cr.g], b: { name: 'Cua thép', hp: 200, dist: 150, y: 6.7, sh: 2, r: 5.6 } }, worm: { g: [wo.g, wo.seg, wo.lit], b: { name: 'Sâu cát', hp: 285, dist: 140, y: -8, r: 4.6 } }, ant: { g: [an.g], b: { name: 'Kiến chúa', hp: 330, dist: 130, y: 5.9, r: 5 } } };
   return {
-    def: k => D[k]?.b, start(k) { const d = D[k]; if (!d) return false; hist = []; for (const m of d.g) m.visible = true; return true; }, hide() { for (const m of all) m.visible = false; }, step: { crab, worm, ant, models: { crab: cr, worm: wo, ant: an } },
+    def: k => D[k]?.b, start(k) { const d = D[k]; if (!d) return false; hist = []; for (const m of d.g) m.visible = true; return true; }, roots: all, hide() { for (const m of all) m.visible = false; }, step: { crab, worm, ant, models: { crab: cr, worm: wo, ant: an } },
     claw(b, dm, br) {
       if (b.kind === 'crab') { if ((b.st === 'pinch' && b.hit && b.dist < 18) || (b.open > 0 && b.dist < 16)) { F.hitBoss(dm, { x: b.x, y: 6, z: b.z + 2 }, 'melee', br); return 1; } return 0; }
       if (b.kind === 'worm' || b.kind === 'ant') { const on = b.kind === 'worm' ? b.st === 'up' : b.st === 'rush' && b.s > 1; if (on && !b.done && b.dist < 17.5 && abs(b.x - P.x) < 6.5) { stun(b, { x: b.x, y: 4.5, z: b.z + 3 }, 5.5); return 1; } if (b.open > 0 && !b.roof && b.dist < 17) { F.hitBoss(dm, { x: b.x, y: 5, z: b.z + 3 }, 'melee'); return 1; } return 0; }
