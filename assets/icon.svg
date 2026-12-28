@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#3a1606"/>
+      <stop offset=".45" stop-color="#160a06"/>
+      <stop offset="1" stop-color="#07080c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd877"/>
+      <stop offset=".35" stop-color="#e3a12f"/>
+      <stop offset=".75" stop-color="#9a5a12"/>
+      <stop offset="1" stop-color="#4a2806"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8edf3"/>
+      <stop offset=".5" stop-color="#8d98a6"/>
+      <stop offset="1" stop-color="#3a4250"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1a0c"/>
+      <stop offset="1" stop-color="#0b0705"/>
+    </linearGradient>
+    <radialGradient id="eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset=".35" stop-color="#ffd24a"/>
+      <stop offset=".7" stop-color="#ff6a10"/>
+      <stop offset="1" stop-color="#c41e00" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <!-- vòng sáng phía sau -->
+    <circle cx="256" cy="236" r="170" fill="#ff6a10" fill-opacity=".08"/>
+    <circle cx="256" cy="236" r="196" fill="none" stroke="#ff8a1a" stroke-opacity=".22" stroke-width="3"/>
+    <circle cx="256" cy="236" r="214" fill="none" stroke="#ff8a1a" stroke-opacity=".1" stroke-width="10"/>
+
+    <!-- bờm lưỡi thép phía sau đầu -->
+    <g fill="url(#dark)" stroke="#ffae3a" stroke-width="4" stroke-linejoin="round" filter="url(#soft)">
+      <path d="M150 170 L64 96 L124 196 Z"/>
+      <path d="M362 170 L448 96 L388 196 Z"/>
+      <path d="M176 128 L136 40 L208 118 Z"/>
+      <path d="M336 128 L376 40 L304 118 Z"/>
+      <path d="M232 104 L256 24 L280 104 Z"/>
+    </g>
+
+    <!-- tai -->
+    <path d="M150 150 L128 70 L214 116 Z" fill="url(#gold)" stroke="#3a2006" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M362 150 L384 70 L298 116 Z" fill="url(#gold)" stroke="#3a2006" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M156 138 L144 96 L190 120 Z" fill="#1a0e05"/>
+    <path d="M356 138 L368 96 L322 120 Z" fill="#1a0e05"/>
+
+    <!-- khối đầu -->
+    <path d="M256 92 L340 112 L396 176 L404 250 L370 318 L318 360 L256 372 L194 360 L142 318 L108 250 L116 176 L172 112 Z"
+          fill="url(#gold)" stroke="#3a2006" stroke-width="6" stroke-linejoin="round"/>
+    <!-- đốm hoa mai -->
+    <g fill="#24130a" opacity=".9">
+      <path d="M140 210 q10 -14 22 -4 q-4 14 -22 4z"/>
+      <path d="M372 210 q-10 -14 -22 -4 q4 14 22 4z"/>
+      <path d="M128 252 q8 -10 18 -2 q-4 12 -18 2z"/>
+      <path d="M384 252 q-8 -10 -18 -2 q4 12 18 2z"/>
+      <path d="M210 130 q8 -10 16 0 q-8 8 -16 0z"/>
+      <path d="M302 130 q-8 -10 -16 0 q8 8 16 0z"/>
+    </g>
+    <!-- giáp mặt nạ giữa trán -->
+    <path d="M256 98 L278 112 L270 176 L256 196 L242 176 L234 112 Z" fill="#5a3410" stroke="#2a1606" stroke-width="4"/>
+    <path d="M256 110 L256 184" stroke="#ffb23a" stroke-width="4" stroke-linecap="round" filter="url(#soft)"/>
+    <g fill="none" stroke="#3a2006" stroke-width="4" stroke-linecap="round" opacity=".7">
+      <path d="M212 150 L234 166"/><path d="M300 150 L278 166"/>
+      <path d="M150 284 L182 300"/><path d="M362 284 L330 300"/>
+    </g>
+    <!-- vệt sáng kim loại -->
+    <path d="M172 118 L256 98 L340 118" fill="none" stroke="#fff1b8" stroke-width="4" stroke-opacity=".7" stroke-linejoin="round"/>
+
+    <!-- hốc mắt + mắt rực lửa -->
+    <path d="M140 206 Q186 176 236 214 Q192 238 146 222 Z" fill="#0a0503"/>
+    <path d="M372 206 Q326 176 276 214 Q320 238 366 222 Z" fill="#0a0503"/>
+    <g filter="url(#glow)">
+      <ellipse cx="190" cy="212" rx="50" ry="22" fill="url(#eye)" transform="rotate(12 190 212)"/>
+      <ellipse cx="322" cy="212" rx="50" ry="22" fill="url(#eye)" transform="rotate(-12 322 212)"/>
+      <path d="M156 208 Q190 196 226 216 Q190 222 156 208 Z" fill="#fff6cf"/>
+      <path d="M356 208 Q322 196 286 216 Q322 222 356 208 Z" fill="#fff6cf"/>
+      <!-- vệt sáng ra thái dương -->
+      <path d="M146 206 L112 186 L92 190" fill="none" stroke="#ffa52a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M366 206 L400 186 L420 190" fill="none" stroke="#ffa52a" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- mõm -->
+    <path d="M196 250 Q256 236 316 250 L330 300 Q256 318 182 300 Z" fill="#b97a26" stroke="#3a2006" stroke-width="4"/>
+    <path d="M226 252 Q256 242 286 252 L276 276 Q256 286 236 276 Z" fill="#120a06"/>
+    <path d="M256 280 L256 300" stroke="#120a06" stroke-width="5"/>
+
+    <!-- hàm há, nanh thép, cổ họng phát sáng -->
+    <path d="M178 302 Q256 324 334 302 L316 368 Q256 404 196 368 Z" fill="#120806" stroke="#3a2006" stroke-width="5"/>
+    <ellipse cx="256" cy="346" rx="44" ry="20" fill="#ff5a10" opacity=".75" filter="url(#glow)"/>
+    <g fill="url(#steel)" stroke="#1c222c" stroke-width="3" stroke-linejoin="round">
+      <path d="M192 304 L206 350 L218 308 Z"/>
+      <path d="M320 304 L306 350 L294 308 Z"/>
+      <path d="M226 312 L234 334 L242 314 Z"/>
+      <path d="M286 312 L278 334 L270 314 Z"/>
+      <path d="M204 370 L214 344 L226 376 Z"/>
+      <path d="M308 370 L298 344 L286 376 Z"/>
+    </g>
+
+    <!-- viền tile -->
+    <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#ff9a2a" stroke-opacity=".55" stroke-width="5"/>
+  </g>
+</svg>
